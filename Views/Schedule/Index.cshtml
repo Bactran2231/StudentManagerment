@@ -1,0 +1,81 @@
+@model IReadOnlyList<SubjectClass>
+@{
+    ViewData["Title"] = "Thời khóa biểu";
+    var semesters = ViewBag.Semesters as IReadOnlyList<Semester> ?? [];
+    var selectedSemesterId = ViewBag.SelectedSemesterId as int?;
+    var days = new[] { (2, "Thứ 2"), (3, "Thứ 3"), (4, "Thứ 4"), (5, "Thứ 5"), (6, "Thứ 6"), (7, "Thứ 7") };
+    string? currentSession = null;
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">LỊCH HỌC &amp; GIẢNG DẠY · 07:00 – 20:35</div>
+        <h1>Thời khóa biểu <em>trực quan.</em></h1>
+        <p class="page-subtitle">Hiển thị chi tiết khung giờ từng tiết học từ 07:00 đến 20:35 (50 phút/tiết, chia 3 buổi Sáng · Chiều · Tối).</p>
+    </div>
+    <span class="count-chip">@Model.Count lớp học phần</span>
+</div>
+
+<section class="content-section list-section">
+    <form method="get" class="filter-bar">
+        <select name="semesterId" onchange="this.form.submit()">
+            @foreach (var s in semesters)
+            {
+                <option value="@s.Id" selected="@(s.Id == selectedSemesterId)">@s.Name (@s.AcademicYear)</option>
+            }
+        </select>
+    </form>
+
+    <div class="table-wrap">
+        <table class="timetable">
+            <thead>
+                <tr>
+                    <th style="width: 128px;">TIẾT / GIỜ HỌC</th>
+                    @foreach (var (_, label) in days)
+                    {
+                        <th>@label</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var slot in ClassPeriodSchedule.All)
+                {
+                    if (currentSession != slot.Session)
+                    {
+                        currentSession = slot.Session;
+                        var sessionRange = slot.Session switch
+                        {
+                            "Buổi Sáng" => "07:00 – 10:45",
+                            "Buổi Chiều" => "13:00 – 16:45",
+                            _ => "18:45 – 20:35"
+                        };
+                        <tr class="session-row">
+                            <td colspan="7"><strong>@slot.Session</strong> <span>· @sessionRange</span></td>
+                        </tr>
+                    }
+
+                    <tr>
+                        <td class="period-col">
+                            <strong>Tiết @slot.Period</strong>
+                            <span class="period-time">@slot.Range</span>
+                        </td>
+                        @foreach (var (dayNum, _) in days)
+                        {
+                            var matches = Model.Where(c => c.DayOfWeek == dayNum && slot.Period >= c.StartPeriod && slot.Period <= c.EndPeriod).ToList();
+                            <td class="slot-cell">
+                                @foreach (var item in matches)
+                                {
+                                    <a class="slot-card" asp-controller="SubjectClasses" asp-action="Details" asp-route-id="@item.Id">
+                                        <strong>@item.ClassCode</strong>
+                                        <span>@item.Course?.Name</span>
+                                        <small>@item.TimeRangeText · P.@item.Room</small>
+                                        <small>@(item.Instructor?.FullName ?? "Chưa phân công")</small>
+                                    </a>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

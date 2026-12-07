@@ -1,0 +1,44 @@
+@model Role
+@{
+    ViewData["Title"] = $"Phân quyền Role {Model.Name}";
+    var isAdminRole = string.Equals(Model.Name, SystemRoles.Admin, StringComparison.OrdinalIgnoreCase);
+    var currentPerms = new HashSet<string>(
+        isAdminRole ? Permissions.All.Select(p => p.Key) : Permissions.Parse(Model.Permissions),
+        StringComparer.OrdinalIgnoreCase);
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">PHÂN QUYỀN / ROLE</div>
+        <h1>Cập nhật quyền <em>@Model.Name.</em></h1>
+        <p class="page-subtitle">Cấu hình mô tả và các quyền truy cập áp dụng ngay cho tài khoản thuộc vai trò này.</p>
+    </div>
+</div>
+
+<section class="content-section edit-section">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="form-grid">
+        <div class="field form-span">
+            <label for="Description">Mô tả vai trò</label>
+            <input id="Description" name="Description" value="@Model.Description" maxlength="200" />
+        </div>
+        <div class="field form-span">
+            <label>Danh sách quyền hạn (Permissions)</label>
+            @if (isAdminRole)
+            {
+                <p class="page-subtitle">Vai trò Admin luôn giữ toàn bộ quyền hạn hệ thống.</p>
+            }
+            <div class="perm-grid">
+                @foreach (var (key, label) in Permissions.All)
+                {
+                    <label class="perm-item">
+                        <input type="checkbox" name="Permissions" value="@key" checked="@currentPerms.Contains(key)" disabled="@isAdminRole" />
+                        <span>@label <small class="muted-cell">(@key)</small></span>
+                    </label>
+                }
+            </div>
+        </div>
+        <div class="form-action form-span">
+            <a class="button button-light" asp-action="Index">Hủy</a>
+            <button class="button button-dark" type="submit">Lưu phân quyền <span>↗</span></button>
+        </div>
+    </form>
+</section>

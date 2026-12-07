@@ -1,0 +1,184 @@
+@model PagedResult<User>
+@{
+    ViewData["Title"] = "Quản lý Tài khoản (User)";
+    var allRoles = ViewBag.AllRoles as IReadOnlyList<Role> ?? [];
+    var currentUserId = User.GetUserId();
+    var selectedRoleId = ViewBag.SelectedRoleId as int?;
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">PHÂN QUYỀN / 07</div>
+        <h1>Quản lý <em>tài khoản.</em></h1>
+        <p class="page-subtitle">Tạo người dùng mới (tự đồng bộ hồ sơ Sinh viên/Giảng viên), gán Role và đặt lại mật khẩu.</p>
+    </div>
+    <span class="count-chip">@Model.TotalCount tài khoản</span>
+</div>
+
+<section class="content-section form-section">
+    <div class="section-heading">
+        <div>
+            <div class="eyebrow">CẤP TÀI KHOẢN TỰ ĐỘNG (SINH VIÊN &amp; GIẢNG VIÊN)</div>
+            <h2>Cấp nhanh tài khoản (chỉ cần Gmail &amp; Số điện thoại)</h2>
+            <p class="page-subtitle">Hệ thống tự động sinh Mật khẩu ngẫu nhiên, Mã SV (nếu là Sinh viên), gán vai trò và tạo hồ sơ liên kết.</p>
+        </div>
+    </div>
+    @if (TempData["ProvisionedPassword"] is string genPass)
+    {
+        var genRole = TempData["ProvisionedRole"] as string ?? "Sinh viên";
+        var genCode = TempData["ProvisionedStudentCode"] as string;
+        var genEmail = TempData["ProvisionedEmail"] as string;
+        var genPhone = TempData["ProvisionedPhone"] as string;
+        var genName = TempData["ProvisionedName"] as string;
+        <div class="notice" id="provisionedCard" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+            <div>
+                <strong>Thông tin tài khoản @genRole vừa cấp:</strong><br />
+                @if (!string.IsNullOrEmpty(genCode)) { <text>Mã SV: <strong>@genCode</strong> · </text> }
+                Họ tên: <strong>@genName</strong> · Gmail: <strong>@genEmail</strong> · SĐT: <strong>@genPhone</strong> · Mật khẩu tự động: <code style="font-size:14px; font-weight:700;">@genPass</code>
+            </div>
+            <button type="button" class="action-link" onclick="navigator.clipboard?.writeText('Tai khoan EduCore (@genRole)\nGmail: @genEmail\nMat khau: @genPass'); this.textContent='Đã sao chép!';">Sao chép thông tin</button>
+        </div>
+    }
+    <form asp-action="ProvisionStudent" method="post" class="form-grid compact-form">
+        <div class="field">
+            <label for="AccountType">Loại tài khoản *</label>
+            <select id="AccountType" name="AccountType">
+                <option value="Student">Sinh viên (Student)</option>
+                <option value="Teacher">Giảng viên (Teacher)</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="StuEmail">Gmail *</label>
+            <input id="StuEmail" name="Email" type="email" required maxlength="160" placeholder="ten@gmail.com" />
+        </div>
+        <div class="field">
+            <label for="StuPhone">Số điện thoại *</label>
+            <input id="StuPhone" name="PhoneNumber" required maxlength="30" placeholder="09xx xxx xxx" />
+        </div>
+        <div class="field">
+            <label for="StuName">Họ và tên (tùy chọn — bỏ trống tự lấy từ Gmail)</label>
+            <input id="StuName" name="FullName" maxlength="120" placeholder="Tự động nếu bỏ trống" />
+        </div>
+        <div class="form-action">
+            <button class="button button-dark" type="submit">Cấp tài khoản tự động <span>↗</span></button>
+        </div>
+    </form>
+</section>
+
+<section class="content-section form-section">
+    <div class="section-heading">
+        <div><div class="eyebrow">CẤP TÀI KHOẢN KHÁC (ADMIN / TEACHER / CUSTOM ROLE)</div><h2>Thêm người dùng thủ công &amp; gán Role</h2></div>
+    </div>
+    <form asp-action="Create" method="post" class="form-grid compact-form">
+        <div asp-validation-summary="All" class="validation-summary form-span"></div>
+        <div class="field">
+            <label for="FullName">Họ và tên</label>
+            <input id="FullName" name="FullName" value="@ViewData.ModelState["FullName"]?.AttemptedValue" required maxlength="120" placeholder="Nguyễn Văn A" />
+        </div>
+        <div class="field">
+            <label for="Email">Email đăng nhập</label>
+            <input id="Email" name="Email" type="email" value="@ViewData.ModelState["Email"]?.AttemptedValue" required maxlength="160" placeholder="user@gmail.com" />
+        </div>
+        <div class="field">
+            <label for="Password">Mật khẩu (tối thiểu 6 ký tự)</label>
+            <input id="Password" name="Password" type="password" required minlength="6" placeholder="••••••" />
+        </div>
+        <div class="field">
+            <label for="RoleId">Vai trò (Role)</label>
+            <select id="RoleId" name="RoleId" asp-items="ViewBag.Roles" required></select>
+        </div>
+        <div class="form-action">
+            <button class="button button-dark" type="submit">Tạo tài khoản <span>↗</span></button>
+        </div>
+    </form>
+</section>
+
+<section class="content-section list-section">
+    <div class="section-heading">
+        <div><div class="eyebrow">DANH SÁCH NGƯỜI DÙNG</div><h2>Phân quyền tài khoản</h2></div>
+    </div>
+    <form method="get" class="filter-bar">
+        <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Tìm theo họ tên, email, vai trò..." />
+        <select name="roleId" asp-items="ViewBag.Roles">
+            <option value="">Tất cả vai trò</option>
+        </select>
+        <button class="button button-dark" type="submit">Lọc</button>
+        @if (!string.IsNullOrWhiteSpace(Model.Search) || selectedRoleId.HasValue)
+        {
+            <a class="button button-light" asp-action="Index">Xóa lọc</a>
+        }
+    </form>
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state">Không tìm thấy tài khoản phù hợp.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>HỌ VÀ TÊN</th>
+                        <th>EMAIL</th>
+                        <th>TRẠNG THÁI</th>
+                        <th>PHÂN QUYỀN &amp; KÍCH HOẠT</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in Model.Items)
+                    {
+                        var isSelf = user.Id == currentUserId;
+                        <tr>
+                            <td><strong>@user.FullName</strong> @(isSelf ? "(Bạn)" : "")</td>
+                            <td class="muted-cell">@user.Email</td>
+                            <td>
+                                <span class="status-pill @(user.IsActive ? "status-active" : "status-inactive")">
+                                    @(user.IsActive ? "Hoạt động" : "Đã khóa")
+                                </span>
+                            </td>
+                            <td>
+                                <form asp-action="UpdateRole" asp-route-id="@user.Id" method="post" class="inline-role-form">
+                                    <select name="RoleId">
+                                        @foreach (var role in allRoles)
+                                        {
+                                            <option value="@role.Id" selected="@(role.Id == user.RoleId)">@role.Name</option>
+                                        }
+                                    </select>
+                                    <label class="inline-check">
+                                        <input type="checkbox" name="IsActive" value="true" checked="@user.IsActive" />
+                                        <input type="hidden" name="IsActive" value="false" />
+                                        <span>Kích hoạt</span>
+                                    </label>
+                                    <button class="action-link" type="submit">Lưu</button>
+                                </form>
+                            </td>
+                            <td class="actions">
+                                <a class="action-link" asp-action="Edit" asp-route-id="@user.Id">Sửa / Mật khẩu</a>
+                                @if (!isSelf)
+                                {
+                                    <form asp-action="Delete" asp-route-id="@user.Id" method="post" onsubmit="return confirm('Xóa tài khoản này?');">
+                                        <button class="action-link danger-link" type="submit">Xóa</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.TotalPages > 1)
+        {
+            <div class="pagination-bar">
+                <span class="muted-cell">Trang @Model.Page / @Model.TotalPages (@Model.TotalCount tài khoản)</span>
+                <div class="pagination-links">
+                    <a class="page-btn @(!Model.HasPrevious ? "disabled" : "")" asp-action="Index" asp-route-search="@Model.Search" asp-route-roleId="@selectedRoleId" asp-route-page="@(Model.Page - 1)">←</a>
+                    @for (var p = 1; p <= Model.TotalPages; p++)
+                    {
+                        <a class="page-btn @(p == Model.Page ? "active" : "")" asp-action="Index" asp-route-search="@Model.Search" asp-route-roleId="@selectedRoleId" asp-route-page="@p">@p</a>
+                    }
+                    <a class="page-btn @(!Model.HasNext ? "disabled" : "")" asp-action="Index" asp-route-search="@Model.Search" asp-route-roleId="@selectedRoleId" asp-route-page="@(Model.Page + 1)">→</a>
+                </div>
+            </div>
+        }
+    }
+</section>

@@ -1,0 +1,13 @@
+@model Course
+@{
+    ViewData["Title"] = "Sửa học phần";
+}
+<div class="page-heading"><div><div class="eyebrow">HỒ SƠ ĐÀO TẠO / HỌC PHẦN</div><h1>Cập nhật <em>học phần.</em></h1><p class="page-subtitle">Chỉnh sửa thông tin và giảng viên phụ trách.</p></div></div>
+<section class="content-section edit-section"><form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="form-grid">
+    <input asp-for="Id" type="hidden" /><div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+    <div class="field"><label asp-for="CourseCode">Mã học phần</label><input asp-for="CourseCode" /><span asp-validation-for="CourseCode" class="field-error"></span></div>
+    <div class="field"><label asp-for="Name">Tên học phần</label><input asp-for="Name" /><span asp-validation-for="Name" class="field-error"></span></div>
+    <div class="field"><label asp-for="Credits">Số tín chỉ</label><input asp-for="Credits" min="1" max="12" /><span asp-validation-for="Credits" class="field-error"></span></div>
+    <div class="field"><label asp-for="InstructorId">Giảng viên phụ trách</label><select asp-for="InstructorId" asp-items="ViewBag.Instructors"><option value="">Chưa phân công</option></select><span asp-validation-for="InstructorId" class="field-error"></span></div>
+    <div class="form-action form-span"><a class="button button-light" asp-action="Index">Hủy</a><button class="button button-dark" type="submit">Lưu thay đổi <span>↗</span></button></div>
+</form></section>

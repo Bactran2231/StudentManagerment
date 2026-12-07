@@ -1,0 +1,95 @@
+@model PagedResult<Course>
+@{
+    ViewData["Title"] = "Học phần";
+    var canManage = User.HasPermission(Permissions.CoursesManage);
+    var selectedInstructorId = ViewBag.SelectedInstructorId as int?;
+}
+<div class="page-heading">
+    <div><div class="eyebrow">HỒ SƠ ĐÀO TẠO / 02</div><h1>Quản lý <em>học phần.</em></h1><p class="page-subtitle">Xây dựng danh mục học phần, phân công giảng viên và Import/Export CSV.</p></div>
+    <div class="actions">
+        <span class="count-chip">@Model.TotalCount học phần</span>
+        <a class="button button-light" asp-action="ExportCsv">Xuất CSV ↓</a>
+    </div>
+</div>
+
+@if (canManage)
+{
+    <section class="content-section form-section">
+        <div class="section-heading"><div><div class="eyebrow">IMPORT HÀNG LOẠT</div><h2>Nhập học phần từ CSV (Excel)</h2></div></div>
+        <form asp-action="ImportCsv" method="post" enctype="multipart/form-data" class="filter-bar" style="margin-bottom: 0;">
+            <input type="file" name="csvFile" accept=".csv,text/csv" required />
+            <button class="button button-light" type="submit">Import CSV ↑</button>
+            <small class="muted-cell">Định dạng: CourseCode,Name,Credits</small>
+        </form>
+    </section>
+}
+
+@if (canManage)
+{
+    <section class="content-section form-section">
+        <div class="section-heading"><div><div class="eyebrow">CHƯƠNG TRÌNH MỚI</div><h2>Thêm học phần</h2></div></div>
+        <form asp-action="Create" method="post" class="form-grid compact-form">
+            <div asp-validation-summary="All" class="validation-summary form-span"></div>
+            <div class="field"><label for="CourseCode">Mã học phần</label><input id="CourseCode" name="CourseCode" value="@ViewData.ModelState["CourseCode"]?.AttemptedValue" required maxlength="20" placeholder="VD: CS301" /></div>
+            <div class="field"><label for="Name">Tên học phần</label><input id="Name" name="Name" value="@ViewData.ModelState["Name"]?.AttemptedValue" required maxlength="120" placeholder="Cấu trúc dữ liệu" /></div>
+            <div class="field"><label for="Credits">Số tín chỉ</label><input id="Credits" name="Credits" type="number" min="1" max="12" value="@(ViewData.ModelState["Credits"]?.AttemptedValue ?? "3")" required /></div>
+            <div class="field"><label for="InstructorId">Giảng viên phụ trách</label><select id="InstructorId" name="InstructorId" asp-items="ViewBag.Instructors"><option value="">Chưa phân công</option></select></div>
+            <div class="form-action"><button class="button button-dark" type="submit">Lưu học phần <span>↗</span></button></div>
+        </form>
+    </section>
+}
+
+<section class="content-section list-section">
+    <div class="section-heading"><div><div class="eyebrow">DANH MỤC ĐÀO TẠO</div><h2>Tất cả học phần</h2></div></div>
+    <form method="get" class="filter-bar">
+        <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Tìm theo mã HP, tên học phần, giảng viên..." />
+        <select name="instructorId" asp-items="ViewBag.Instructors">
+            <option value="">Tất cả giảng viên</option>
+        </select>
+        <button class="button button-dark" type="submit">Lọc</button>
+        @if (!string.IsNullOrWhiteSpace(Model.Search) || selectedInstructorId.HasValue)
+        {
+            <a class="button button-light" asp-action="Index">Xóa lọc</a>
+        }
+    </form>
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state">Không tìm thấy học phần phù hợp.</div>
+    }
+    else
+    {
+        <div class="table-wrap"><table><thead><tr><th>MÃ HỌC PHẦN</th><th>TÊN HỌC PHẦN</th><th>TÍN CHỈ</th><th>GIẢNG VIÊN</th><th></th></tr></thead><tbody>
+        @foreach (var course in Model.Items)
+        {
+            <tr>
+                <td><span class="code-tag">@course.CourseCode</span></td>
+                <td><a class="text-link" asp-action="Details" asp-route-id="@course.Id"><strong>@course.Name</strong></a></td>
+                <td>@course.Credits</td>
+                <td class="muted-cell">@(course.Instructor?.FullName ?? "Chưa phân công")</td>
+                <td class="actions">
+                    <a class="action-link" asp-action="Details" asp-route-id="@course.Id">Chi tiết</a>
+                    @if (canManage)
+                    {
+                        <a class="action-link" asp-action="Edit" asp-route-id="@course.Id">Sửa</a>
+                        <form asp-action="Delete" asp-route-id="@course.Id" method="post" onsubmit="return confirm('Xóa học phần này?');"><button class="action-link danger-link" type="submit">Xóa</button></form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody></table></div>
+        @if (Model.TotalPages > 1)
+        {
+            <div class="pagination-bar">
+                <span class="muted-cell">Trang @Model.Page / @Model.TotalPages (@Model.TotalCount học phần)</span>
+                <div class="pagination-links">
+                    <a class="page-btn @(!Model.HasPrevious ? "disabled" : "")" asp-action="Index" asp-route-search="@Model.Search" asp-route-instructorId="@selectedInstructorId" asp-route-page="@(Model.Page - 1)">←</a>
+                    @for (var p = 1; p <= Model.TotalPages; p++)
+                    {
+                        <a class="page-btn @(p == Model.Page ? "active" : "")" asp-action="Index" asp-route-search="@Model.Search" asp-route-instructorId="@selectedInstructorId" asp-route-page="@p">@p</a>
+                    }
+                    <a class="page-btn @(!Model.HasNext ? "disabled" : "")" asp-action="Index" asp-route-search="@Model.Search" asp-route-instructorId="@selectedInstructorId" asp-route-page="@(Model.Page + 1)">→</a>
+                </div>
+            </div>
+        }
+    }
+</section>

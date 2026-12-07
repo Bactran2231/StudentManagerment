@@ -1,0 +1,174 @@
+@model PagedResult<Enrollment>
+@{
+    ViewData["Title"] = "Ghi danh & Điểm";
+    var canManage = User.HasPermission(Permissions.EnrollmentsManage);
+    var canGrade = User.HasPermission(Permissions.EnrollmentsGrade);
+    var canViewAll = User.HasPermission(Permissions.EnrollmentsView);
+    var isInstructorOnly = User.IsInRole(SystemRoles.Teacher) && !User.IsInRole(SystemRoles.Admin);
+    var currentEmail = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
+    var selectedCourseId = ViewBag.SelectedCourseId as int?;
+    var selectedStatus = ViewBag.SelectedStatus as string;
+    var selectedScope = ViewBag.SelectedScope as string;
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">HỒ SƠ ĐÀO TẠO / 05</div>
+        <h1>Quản lý <em>ghi danh &amp; điểm.</em></h1>
+        <p class="page-subtitle">
+            @(!canViewAll
+                ? "Danh sách các học phần và điểm số cá nhân của bạn."
+                : "Quản lý ghi danh, chấm điểm và theo dõi trạng thái học phần.")
+        </p>
+    </div>
+    <span class="count-chip">@Model.TotalCount lượt ghi danh</span>
+</div>
+
+@if (canManage)
+{
+    <section class="content-section form-section">
+        <div class="section-heading">
+            <div><div class="eyebrow">GHI DANH MỚI</div><h2>Thêm sinh viên vào học phần</h2></div>
+        </div>
+        <form asp-action="Create" method="post" class="form-grid compact-form">
+            <div asp-validation-summary="All" class="validation-summary form-span"></div>
+            <div class="field">
+                <label for="StudentId">Sinh viên</label>
+                <select id="StudentId" name="StudentId" asp-items="ViewBag.Students" required>
+                    <option value="">-- Chọn sinh viên --</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="CourseId">Học phần (Course)</label>
+                <select id="CourseId" name="CourseId" asp-items="ViewBag.Courses" required>
+                    <option value="">-- Chọn học phần --</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="Notes">Ghi chú</label>
+                <input id="Notes" name="Notes" maxlength="200" placeholder="VD: Học kỳ Fall 2026" />
+            </div>
+            <div class="form-action">
+                <button class="button button-dark" type="submit">Ghi danh sinh viên <span>↗</span></button>
+            </div>
+        </form>
+    </section>
+}
+
+<section class="content-section list-section">
+    <div class="section-heading">
+        <div>
+            <div class="eyebrow">DANH SÁCH GHI DANH</div>
+            <h2>@(!canViewAll ? "Học phần của tôi" : "Danh sách sinh viên đã ghi danh")</h2>
+        </div>
+    </div>
+    <form method="get" class="filter-bar">
+        <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Tìm theo mã SV, tên SV, mã HP, tên học phần..." />
+        <select name="courseId" asp-items="ViewBag.Courses">
+            <option value="">Tất cả học phần</option>
+        </select>
+        <select name="status">
+            <option value="">Tất cả trạng thái</option>
+            @foreach (var (val, label) in EnrollmentStatuses.All)
+            {
+                <option value="@val" selected="@(string.Equals(selectedStatus, val, StringComparison.OrdinalIgnoreCase))">@label</option>
+            }
+        </select>
+        @if (isInstructorOnly)
+        {
+            <select name="scope">
+                <option value="" selected="@(string.IsNullOrEmpty(selectedScope))">Tất cả lớp</option>
+                <option value="mine" selected="@(selectedScope == "mine")">Lớp tôi phụ trách</option>
+            </select>
+        }
+        <button class="button button-dark" type="submit">Lọc</button>
+        @if (!string.IsNullOrWhiteSpace(Model.Search) || selectedCourseId.HasValue || !string.IsNullOrWhiteSpace(selectedStatus) || !string.IsNullOrWhiteSpace(selectedScope))
+        {
+            <a class="button button-light" asp-action="Index">Xóa lọc</a>
+        }
+    </form>
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state">Không có bản ghi ghi danh phù hợp.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>MÃ SV</th>
+                        <th>SINH VIÊN</th>
+                        <th>MÃ HP</th>
+                        <th>TÊN HỌC PHẦN</th>
+                        <th>GIẢNG VIÊN</th>
+                        <th>ĐIỂM</th>
+                        <th>TRẠNG THÁI</th>
+                        <th>GHI CHÚ</th>
+                        @if (canManage || canGrade)
+                        {
+                            <th></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        var canEditRow = canManage || (canGrade && string.Equals(item.Course?.Instructor?.Email, currentEmail, StringComparison.OrdinalIgnoreCase));
+                        <tr>
+                            <td><span class="code-tag">@item.Student?.StudentCode</span></td>
+                            <td><strong>@item.Student?.FullName</strong></td>
+                            <td><span class="code-tag">@item.Course?.CourseCode</span></td>
+                            <td><strong>@item.Course?.Name</strong></td>
+                            <td class="muted-cell">@(item.Course?.Instructor?.FullName ?? "Chưa phân công")</td>
+                            <td>
+                                @if (item.Score.HasValue)
+                                {
+                                    <span class="score-badge @(item.Score < 5 ? "score-low" : "")">@item.Score.Value.ToString("0.00")</span>
+                                }
+                                else
+                                {
+                                    <span class="muted-cell">—</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="status-pill @(item.Status == EnrollmentStatuses.Dropped ? "status-inactive" : "status-active")">
+                                    @EnrollmentStatuses.GetLabel(item.Status)
+                                </span>
+                            </td>
+                            <td class="muted-cell">@(item.Notes ?? "—")</td>
+                            @if (canManage || canGrade)
+                            {
+                                <td class="actions">
+                                    @if (canEditRow)
+                                    {
+                                        <a class="action-link" asp-action="Edit" asp-route-id="@item.Id">Chấm điểm</a>
+                                    }
+                                    @if (canManage)
+                                    {
+                                        <form asp-action="Delete" asp-route-id="@item.Id" method="post" onsubmit="return confirm('Hủy ghi danh sinh viên này khỏi học phần?');">
+                                            <button class="action-link danger-link" type="submit">Xóa</button>
+                                        </form>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.TotalPages > 1)
+        {
+            <div class="pagination-bar">
+                <span class="muted-cell">Trang @Model.Page / @Model.TotalPages (@Model.TotalCount lượt ghi danh)</span>
+                <div class="pagination-links">
+                    <a class="page-btn @(!Model.HasPrevious ? "disabled" : "")" asp-action="Index" asp-route-search="@Model.Search" asp-route-courseId="@selectedCourseId" asp-route-status="@selectedStatus" asp-route-scope="@selectedScope" asp-route-page="@(Model.Page - 1)">←</a>
+                    @for (var p = 1; p <= Model.TotalPages; p++)
+                    {
+                        <a class="page-btn @(p == Model.Page ? "active" : "")" asp-action="Index" asp-route-search="@Model.Search" asp-route-courseId="@selectedCourseId" asp-route-status="@selectedStatus" asp-route-scope="@selectedScope" asp-route-page="@p">@p</a>
+                    }
+                    <a class="page-btn @(!Model.HasNext ? "disabled" : "")" asp-action="Index" asp-route-search="@Model.Search" asp-route-courseId="@selectedCourseId" asp-route-status="@selectedStatus" asp-route-scope="@selectedScope" asp-route-page="@(Model.Page + 1)">→</a>
+                </div>
+            </div>
+        }
+    }
+</section>

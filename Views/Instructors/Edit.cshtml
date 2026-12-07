@@ -1,0 +1,12 @@
+@model Instructor
+@{
+    ViewData["Title"] = "Sửa giảng viên";
+}
+<div class="page-heading"><div><div class="eyebrow">HỒ SƠ ĐÀO TẠO / GIẢNG VIÊN</div><h1>Cập nhật <em>hồ sơ.</em></h1><p class="page-subtitle">Chỉnh sửa thông tin của @Model.FullName.</p></div></div>
+<section class="content-section edit-section"><form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="form-grid">
+    <input asp-for="Id" type="hidden" /><div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+    <div class="field"><label asp-for="FullName">Họ và tên</label><input asp-for="FullName" /><span asp-validation-for="FullName" class="field-error"></span></div>
+    <div class="field"><label asp-for="Email">Email</label><input asp-for="Email" /><span asp-validation-for="Email" class="field-error"></span></div>
+    <div class="field"><label asp-for="Department">Khoa / bộ môn</label><input asp-for="Department" /><span asp-validation-for="Department" class="field-error"></span></div>
+    <div class="form-action form-span"><a class="button button-light" asp-action="Index">Hủy</a><button class="button button-dark" type="submit">Lưu thay đổi <span>↗</span></button></div>
+</form></section>

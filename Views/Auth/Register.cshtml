@@ -1,0 +1,130 @@
+@model RegisterRequest
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Đăng ký · EduCore</title>
+    <link rel="icon" type="image/svg+xml" href="~/images/educore-logo.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script src="~/js/protected-route.js" asp-append-version="true"></script>
+    <script>
+        ProtectedRoute.redirectIfAuthenticated();
+    </script>
+</head>
+<body>
+    <main class="auth-shell">
+        <div class="auth-card">
+            <aside class="auth-aside">
+                <div>
+                    <div class="brand">
+                        <img src="~/images/educore-logo.svg" alt="EduCore Logo" class="brand-logo" />
+                        <span>EduCore<span class="brand-dot">.</span><small>CỔNG ĐÀO TẠO ĐẠI HỌC</small></span>
+                    </div>
+                    <div class="eyebrow" style="color: #9ec0a6;">ĐĂNG KÝ TÀI KHOẢN</div>
+                    <h1>Tham gia hệ thống <em>EduCore.</em></h1>
+                    <p>Tài khoản đăng ký mới có thể chọn vai trò <strong>Student</strong> hoặc <strong>Teacher</strong>. Tài khoản <strong>Admin</strong> do quản trị hệ thống cấp.</p>
+                </div>
+                <div class="demo-accounts">
+                    <div class="demo-accounts-title">PHÂN QUYỀN MẶC ĐỊNH</div>
+                    <p style="font-size: 12px;">• <strong>Student:</strong> Xem học phần, điểm danh, thời khóa biểu và bảng điểm cá nhân.<br />• <strong>Teacher:</strong> Quản lý lớp học phần, điểm danh sinh viên, tài liệu và chấm điểm.</p>
+                </div>
+            </aside>
+            <section class="auth-main">
+                <div class="eyebrow">TẠO TÀI KHOẢN</div>
+                <h2>Đăng ký tài khoản</h2>
+                <p class="page-subtitle">Lưu ý: Tài khoản <strong>Sinh viên</strong> được Admin cấp tự động chỉ bằng Gmail và Số điện thoại (mật khẩu sinh tự động). Nếu bạn là sinh viên mới, vui lòng cung cấp Gmail &amp; SĐT cho Admin.</p>
+
+                <form id="registerForm" asp-action="Register" method="post" class="auth-form">
+                    <div id="registerError" class="auth-error">@Html.ValidationSummary(true)</div>
+                    <div class="field">
+                        <label for="FullName">Họ và tên</label>
+                        <input id="FullName" name="FullName" value="@Model.FullName" required maxlength="120" placeholder="Nguyễn Văn A" />
+                    </div>
+                    <div class="field">
+                        <label for="Email">Email</label>
+                        <input id="Email" name="Email" type="email" value="@Model.Email" required maxlength="160" placeholder="ten@gmail.com" />
+                    </div>
+                    <div class="field">
+                        <label for="AccountType">Loại tài khoản</label>
+                        <select id="AccountType" name="AccountType">
+                            <option value="Student" selected>Student (Sinh viên)</option>
+                            <option value="Teacher">Teacher (Giảng viên)</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="Password">Mật khẩu (tối thiểu 6 ký tự)</label>
+                        <input id="Password" name="Password" type="password" required minlength="6" placeholder="••••••" />
+                    </div>
+                    <div class="field">
+                        <label for="ConfirmPassword">Xác nhận mật khẩu</label>
+                        <input id="ConfirmPassword" name="ConfirmPassword" type="password" required minlength="6" placeholder="••••••" />
+                    </div>
+                    <button class="button button-dark" type="submit" id="registerSubmitBtn">Đăng ký &amp; Đăng nhập <span>↗</span></button>
+                </form>
+
+                <div class="auth-switch">
+                    Đã có tài khoản? <a asp-controller="Auth" asp-action="Login">Quay lại trang đăng nhập</a>
+                </div>
+            </section>
+        </div>
+    </main>
+    <script>
+        (function () {
+            const form = document.getElementById('registerForm');
+            const errorBox = document.getElementById('registerError');
+            const submitBtn = document.getElementById('registerSubmitBtn');
+
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                errorBox.textContent = '';
+
+                const password = document.getElementById('Password').value;
+                const confirmPassword = document.getElementById('ConfirmPassword').value;
+                if (password !== confirmPassword) {
+                    errorBox.textContent = 'Mật khẩu xác nhận không khớp.';
+                    return;
+                }
+
+                submitBtn.disabled = true;
+
+                try {
+                    const response = await fetch('/api/auth/register', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({
+                            fullName: document.getElementById('FullName').value.trim(),
+                            email: document.getElementById('Email').value.trim(),
+                            accountType: document.getElementById('AccountType').value,
+                            password: password,
+                            confirmPassword: confirmPassword
+                        })
+                    });
+
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok || !data.token) {
+                        const firstValidation = data.errors ? Object.values(data.errors).flat()[0] : null;
+                        errorBox.textContent = data.message || firstValidation || 'Đăng ký thất bại.';
+                        submitBtn.disabled = false;
+                        return;
+                    }
+
+                    ProtectedRoute.setSession(data.token, data.user);
+                    window.location.replace('/');
+                } catch {
+                    errorBox.textContent = 'Không thể kết nối tới máy chủ.';
+                    submitBtn.disabled = false;
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
+

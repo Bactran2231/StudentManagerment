@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <rect width="48" height="48" rx="12" fill="#C9EF74"/>
+  <!-- Graduation Cap -->
+  <path d="M24 11L9 18.5L24 26L39 18.5L24 11Z" fill="#183A2C"/>
+  <!-- Cap Tassel -->
+  <path d="M36 20V28.5" stroke="#183A2C" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="36" cy="29.5" r="2" fill="#183A2C"/>
+  <!-- Open Book Base -->
+  <path d="M14.5 23.5V31.5C14.5 31.5 18.5 35 24 35C29.5 35 33.5 31.5 33.5 31.5V23.5L24 28.25L14.5 23.5Z" fill="#23533F"/>
+  <!-- Center Spine Accent -->
+  <path d="M24 28.25V35" stroke="#C9EF74" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

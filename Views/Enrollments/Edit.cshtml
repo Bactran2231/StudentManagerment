@@ -1,0 +1,38 @@
+@model Enrollment
+@{
+    ViewData["Title"] = "Chấm điểm & Cập nhật ghi danh";
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">GHI DANH &amp; ĐIỂM SỐ</div>
+        <h1>Chấm điểm <em>học phần.</em></h1>
+        <p class="page-subtitle">@Model.Student?.StudentCode · @Model.Student?.FullName — @Model.Course?.CourseCode · @Model.Course?.Name</p>
+    </div>
+</div>
+
+<section class="content-section edit-section">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="form-grid">
+        <div asp-validation-summary="All" class="validation-summary form-span"></div>
+        <div class="field">
+            <label for="Score">Điểm số (0.00 - 10.00)</label>
+            <input id="Score" name="Score" type="number" step="0.01" min="0" max="10" value="@(Model.Score?.ToString(System.Globalization.CultureInfo.InvariantCulture))" placeholder="Để trống nếu chưa có điểm" />
+        </div>
+        <div class="field">
+            <label for="Status">Trạng thái học phần</label>
+            <select id="Status" name="Status" required>
+                @foreach (var (val, label) in EnrollmentStatuses.All)
+                {
+                    <option value="@val" selected="@(string.Equals(Model.Status, val, StringComparison.OrdinalIgnoreCase))">@label</option>
+                }
+            </select>
+        </div>
+        <div class="field form-span">
+            <label for="Notes">Ghi chú</label>
+            <input id="Notes" name="Notes" maxlength="200" value="@Model.Notes" placeholder="Nhận xét của giảng viên hoặc ghi chú học kỳ..." />
+        </div>
+        <div class="form-action form-span">
+            <a class="button button-light" asp-action="Index">Hủy</a>
+            <button class="button button-dark" type="submit">Lưu điểm &amp; trạng thái <span>↗</span></button>
+        </div>
+    </form>
+</section>

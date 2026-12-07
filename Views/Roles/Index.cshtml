@@ -1,0 +1,105 @@
+@model IReadOnlyList<Role>
+@{
+    ViewData["Title"] = "Quản lý Vai trò (Role)";
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">PHÂN QUYỀN / 06</div>
+        <h1>Quản lý <em>vai trò (Role).</em></h1>
+        <p class="page-subtitle">Tạo vai trò tùy chỉnh và gán quyền hạn chi tiết (RBAC) cho từng vai trò.</p>
+    </div>
+    <span class="count-chip">@Model.Count vai trò</span>
+</div>
+
+<section class="content-section form-section">
+    <div class="section-heading">
+        <div><div class="eyebrow">TẠO VAI TRÒ MỚI</div><h2>Thêm Role &amp; phân quyền</h2></div>
+    </div>
+    <form asp-action="Create" method="post" class="form-grid compact-form">
+        <div asp-validation-summary="All" class="validation-summary form-span"></div>
+        <div class="field">
+            <label for="Name">Tên Role</label>
+            <input id="Name" name="Name" value="@ViewData.ModelState["Name"]?.AttemptedValue" required maxlength="50" placeholder="VD: Teacher, TA, AcademicStaff" />
+        </div>
+        <div class="field">
+            <label for="Description">Mô tả vai trò</label>
+            <input id="Description" name="Description" value="@ViewData.ModelState["Description"]?.AttemptedValue" maxlength="200" placeholder="Mô tả quyền hạn của vai trò" />
+        </div>
+        <div class="field form-span">
+            <label>Quyền hạn chi tiết (Permissions)</label>
+            <div class="perm-grid">
+                @foreach (var (key, label) in Permissions.All)
+                {
+                    <label class="perm-item">
+                        <input type="checkbox" name="Permissions" value="@key" />
+                        <span>@label</span>
+                    </label>
+                }
+            </div>
+        </div>
+        <div class="form-action form-span">
+            <button class="button button-dark" type="submit">Tạo Role <span>↗</span></button>
+        </div>
+    </form>
+</section>
+
+<section class="content-section list-section">
+    <div class="section-heading">
+        <div><div class="eyebrow">DANH SÁCH VAI TRÒ</div><h2>Tất cả Role trong hệ thống</h2></div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>TÊN ROLE</th>
+                    <th>MÔ TẢ</th>
+                    <th>QUYỀN HẠN</th>
+                    <th>SỐ TÀI KHOẢN</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var role in Model)
+                {
+                    var isSystem = SystemRoles.ProtectedNames.Contains(role.Name);
+                    var permList = string.Equals(role.Name, SystemRoles.Admin, StringComparison.OrdinalIgnoreCase)
+                        ? Permissions.All.Select(p => p.Key).ToList()
+                        : Permissions.Parse(role.Permissions).ToList();
+                    <tr>
+                        <td><span class="code-tag">@role.Name</span></td>
+                        <td class="muted-cell">@(role.Description ?? "—")</td>
+                        <td>
+                            <div class="perm-tags">
+                                @if (permList.Count == 0)
+                                {
+                                    <span class="muted-cell">Chỉ xem cơ bản</span>
+                                }
+                                else
+                                {
+                                    @foreach (var perm in permList.Take(4))
+                                    {
+                                        <span class="perm-tag">@perm</span>
+                                    }
+                                    @if (permList.Count > 4)
+                                    {
+                                        <span class="perm-tag">+@(permList.Count - 4) quyền</span>
+                                    }
+                                }
+                            </div>
+                        </td>
+                        <td><strong>@role.Users.Count</strong> tài khoản</td>
+                        <td class="actions">
+                            <a class="action-link" asp-action="Edit" asp-route-id="@role.Id">Phân quyền</a>
+                            @if (!isSystem)
+                            {
+                                <form asp-action="Delete" asp-route-id="@role.Id" method="post" onsubmit="return confirm('Xóa vai trò này?');">
+                                    <button class="action-link danger-link" type="submit">Xóa</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

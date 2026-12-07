@@ -1,0 +1,120 @@
+@model IReadOnlyList<SubjectClass>
+@{
+    ViewData["Title"] = "Học kỳ & Lớp học phần";
+    var semesters = ViewBag.Semesters as IReadOnlyList<Semester> ?? [];
+    var selectedSemesterId = ViewBag.SelectedSemesterId as int?;
+    var activeSemester = semesters.FirstOrDefault(s => s.Id == selectedSemesterId);
+    var search = ViewBag.Search as string;
+    var canManageSemesters = User.HasPermission(Permissions.SemestersManage);
+    var canManageClasses = User.HasPermission(Permissions.ClassesManage);
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">QUẢN LÝ LỚP HỌC PHẦN</div>
+        <h1>Học kỳ &amp; <em>Lớp học phần.</em></h1>
+        <p class="page-subtitle">Mở/đóng đợt đăng ký học phần, sắp lịch Thứ/Tiết/Phòng và truy cập không gian lớp học (Classroom).</p>
+    </div>
+    <span class="count-chip">@Model.Count lớp học phần</span>
+</div>
+
+@if (canManageSemesters)
+{
+    <section class="content-section form-section">
+        <div class="section-heading"><div><div class="eyebrow">QUẢN LÝ HỌC KỲ &amp; ĐỢT ĐKHP</div><h2>Tạo học kỳ mới / Đóng mở ĐKHP</h2></div></div>
+        <form asp-action="CreateSemester" method="post" class="form-grid compact-form">
+            <div class="field"><label for="sName">Tên học kỳ</label><input id="sName" name="name" required placeholder="VD: Học kỳ Hè" /></div>
+            <div class="field"><label for="sYear">Năm học</label><input id="sYear" name="academicYear" required placeholder="VD: 2026-2027" /></div>
+            <div class="field"><label for="sStart">Ngày bắt đầu</label><input id="sStart" name="startDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+            <div class="field"><label for="sEnd">Ngày kết thúc</label><input id="sEnd" name="endDate" type="date" value="@DateTime.Today.AddMonths(4).ToString("yyyy-MM-dd")" /></div>
+            <div class="form-action"><button class="button button-dark" type="submit">Tạo học kỳ <span>↗</span></button></div>
+        </form>
+        @if (activeSemester is not null)
+        {
+            <div class="filter-bar" style="margin-top: 14px; margin-bottom: 0;">
+                <span><strong>@activeSemester.Name (@activeSemester.AcademicYear):</strong></span>
+                <span class="status-pill @(activeSemester.RegistrationStatus == SemesterRegistrationStatuses.Open ? "status-active" : "status-inactive")">@SemesterRegistrationStatuses.GetLabel(activeSemester.RegistrationStatus)</span>
+                @foreach (var (val, label) in SemesterRegistrationStatuses.All)
+                {
+                    <form asp-action="UpdateSemesterStatus" asp-route-id="@activeSemester.Id" method="post" style="display:inline;">
+                        <input type="hidden" name="status" value="@val" />
+                        <button type="submit" class="action-link">@label</button>
+                    </form>
+                }
+            </div>
+        }
+    </section>
+}
+
+@if (canManageClasses && activeSemester is not null)
+{
+    <section class="content-section form-section">
+        <div class="section-heading"><div><div class="eyebrow">LỚP HỌC PHẦN MỚI</div><h2>Mở lớp cho @activeSemester.Name (@activeSemester.AcademicYear)</h2></div></div>
+        <form asp-action="CreateClass" method="post" class="form-grid compact-form">
+            <input type="hidden" name="SemesterId" value="@activeSemester.Id" />
+            <div class="field"><label for="ClassCode">Mã lớp</label><input id="ClassCode" name="ClassCode" required maxlength="30" placeholder="VD: CS101.02" /></div>
+            <div class="field"><label for="CourseId">Môn học</label><select id="CourseId" name="CourseId" asp-items="ViewBag.Courses" required></select></div>
+            <div class="field"><label for="InstructorId">Giảng viên</label><select id="InstructorId" name="InstructorId" asp-items="ViewBag.Instructors"><option value="">Chưa phân công</option></select></div>
+            <div class="field"><label for="TrainingFormId">Hệ đào tạo</label><select id="TrainingFormId" name="TrainingFormId" asp-items="ViewBag.TrainingForms"><option value="">Tất cả</option></select></div>
+            <div class="field"><label for="DayOfWeek">Thứ</label><select id="DayOfWeek" name="DayOfWeek"><option value="2">Thứ 2</option><option value="3">Thứ 3</option><option value="4">Thứ 4</option><option value="5">Thứ 5</option><option value="6">Thứ 6</option><option value="7">Thứ 7</option></select></div>
+            <div class="field">
+                <label for="StartPeriod">Tiết bắt đầu</label>
+                <select id="StartPeriod" name="StartPeriod" required>
+                    @foreach (var slot in ClassPeriodSchedule.All)
+                    {
+                        <option value="@slot.Period">Tiết @slot.Period (@slot.Range · @slot.Session)</option>
+                    }
+                </select>
+            </div>
+            <div class="field"><label for="PeriodCount">Số tiết (1-5)</label><input id="PeriodCount" name="PeriodCount" type="number" min="1" max="5" value="3" required /></div>
+            <div class="field"><label for="Room">Phòng học</label><input id="Room" name="Room" value="A101" maxlength="40" required /></div>
+            <div class="field"><label for="MaxCapacity">Sĩ số tối đa</label><input id="MaxCapacity" name="MaxCapacity" type="number" min="1" max="500" value="50" required /></div>
+            <div class="form-action"><button class="button button-dark" type="submit">Mở lớp học phần <span>↗</span></button></div>
+        </form>
+    </section>
+}
+
+<section class="content-section list-section">
+    <div class="section-heading"><div><div class="eyebrow">DANH SÁCH LỚP</div><h2>Các lớp học phần</h2></div></div>
+    <form method="get" class="filter-bar">
+        <select name="semesterId" onchange="this.form.submit()">
+            @foreach (var s in semesters)
+            {
+                <option value="@s.Id" selected="@(s.Id == selectedSemesterId)">@s.Name (@s.AcademicYear) · @SemesterRegistrationStatuses.GetLabel(s.RegistrationStatus)</option>
+            }
+        </select>
+        <input class="search-input" type="search" name="search" value="@search" placeholder="Tìm theo mã lớp, tên môn, giảng viên..." />
+        <button class="button button-dark" type="submit">Lọc</button>
+    </form>
+
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state">Chưa có lớp học phần nào trong học kỳ này.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>MÃ LỚP</th><th>MÔN HỌC</th><th>GIẢNG VIÊN</th><th>LỊCH HỌC</th><th>SĨ SỐ</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var c in Model)
+                {
+                    <tr>
+                        <td><span class="code-tag">@c.ClassCode</span></td>
+                        <td><strong>@c.Course?.Name</strong><br /><small class="muted-cell">@c.Course?.CourseCode · @c.Course?.Credits TC · @(c.TrainingForm?.Name ?? "Chung")</small></td>
+                        <td class="muted-cell">@(c.Instructor?.FullName ?? "Chưa phân công")</td>
+                        <td>@c.ScheduleText</td>
+                        <td><strong>@c.Enrollments.Count</strong> / @c.MaxCapacity</td>
+                        <td class="actions">
+                            <a class="action-link" asp-action="Details" asp-route-id="@c.Id">Vào lớp (Classroom) ↗</a>
+                            @if (canManageClasses)
+                            {
+                                <form asp-action="DeleteClass" asp-route-id="@c.Id" method="post" onsubmit="return confirm('Xóa lớp học phần này?');"><button class="action-link danger-link" type="submit">Xóa</button></form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

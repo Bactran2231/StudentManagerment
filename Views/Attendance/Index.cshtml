@@ -1,0 +1,295 @@
+@{
+    ViewData["Title"] = "Điểm danh theo tiết";
+    var canManage = ViewBag.CanManageAttendance is true;
+    var selectedDate = ViewBag.SelectedDate is DateTime d ? d : DateTime.Today;
+}
+
+@if (canManage)
+{
+    var classes = ViewBag.Classes as IReadOnlyList<SubjectClass> ?? [];
+    var selectedClass = ViewBag.SelectedClass as SubjectClass;
+    var selectedPeriod = ViewBag.SelectedPeriod is int p ? p : 1;
+    var sessionRecords = ViewBag.SessionRecords as Dictionary<int, AttendanceRecord> ?? [];
+    var classHistory = ViewBag.ClassHistory as IReadOnlyList<AttendanceRecord> ?? [];
+    var selectedSlot = ClassPeriodSchedule.GetSlot(selectedPeriod);
+    var studentsInClass = selectedClass?.Enrollments
+        .Where(e => e.Student != null)
+        .Select(e => e.Student!)
+        .OrderBy(s => s.StudentCode)
+        .ToList() ?? [];
+
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">QUẢN LÝ CHUYÊN CẦN · MỖI TIẾT 1 LẦN ĐIỂM DANH</div>
+            <h1>Điểm danh <em>sinh viên.</em></h1>
+            <p class="page-subtitle">Admin và Teacher điểm danh theo từng tiết học; hệ thống tự động gửi thông báo kết quả đến từng sinh viên.</p>
+        </div>
+        @if (selectedClass is not null)
+        {
+            <span class="count-chip">@selectedClass.ClassCode · @studentsInClass.Count sinh viên</span>
+        }
+    </div>
+
+    <section class="content-section form-section">
+        <div class="section-heading">
+            <div><div class="eyebrow">CHỌN CA ĐIỂM DANH</div><h2>Chọn lớp học phần, ngày &amp; tiết học</h2></div>
+        </div>
+        @if (classes.Count == 0)
+        {
+            <div class="empty-state">Bạn chưa được phân công lớp học phần nào để điểm danh.</div>
+        }
+        else
+        {
+            <form method="get" class="filter-bar">
+                <select name="classId" onchange="this.form.submit()">
+                    @foreach (var c in classes)
+                    {
+                        <option value="@c.Id" selected="@(c.Id == selectedClass?.Id)">@c.ClassCode · @c.Course?.Name (@c.ScheduleText)</option>
+                    }
+                </select>
+                <input type="date" name="date" value="@selectedDate.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
+                <select name="period" onchange="this.form.submit()">
+                    @foreach (var slot in ClassPeriodSchedule.All)
+                    {
+                        var isClassPeriod = selectedClass is not null && slot.Period >= selectedClass.StartPeriod && slot.Period <= selectedClass.EndPeriod;
+                        <option value="@slot.Period" selected="@(slot.Period == selectedPeriod)">
+                            Tiết @slot.Period (@slot.Range) @(isClassPeriod ? "★ Lịch lớp" : "")
+                        </option>
+                    }
+                </select>
+                <button class="button button-light" type="submit">Tải danh sách</button>
+            </form>
+
+            @if (selectedClass is not null)
+            {
+                <div class="section-heading" style="margin-top: 16px;">
+                    <div>
+                        <div class="eyebrow">PHIÊN ĐIỂM DANH HIỆN TẠI</div>
+                        <h2>@selectedClass.ClassCode — Tiết @selectedPeriod (@selectedSlot.Range) · Ngày @selectedDate.ToString("dd/MM/yyyy")</h2>
+                    </div>
+                    <button type="button" class="action-link" onclick="markAllPresent()">Chọn tất cả Có mặt</button>
+                </div>
+
+                @if (studentsInClass.Count == 0)
+                {
+                    <div class="empty-state">Lớp học phần này chưa có sinh viên ghi danh.</div>
+                }
+                else
+                {
+                    <form asp-action="Save" method="post">
+                        <input type="hidden" name="subjectClassId" value="@selectedClass.Id" />
+                        <input type="hidden" name="date" value="@selectedDate.ToString("yyyy-MM-dd")" />
+                        <input type="hidden" name="period" value="@selectedPeriod" />
+
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>MÃ SV</th>
+                                        <th>HỌ VÀ TÊN</th>
+                                        <th>TÌNH TRẠNG TIẾT @selectedPeriod</th>
+                                        <th>CHỌN ĐIỂM DANH</th>
+                                        <th>GHI CHÚ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                @foreach (var st in studentsInClass)
+                                {
+                                    var hasRec = sessionRecords.TryGetValue(st.Id, out var rec);
+                                    var currentStatus = hasRec ? rec!.Status : AttendanceStatuses.Present;
+                                    <tr>
+                                        <td><span class="code-tag">@st.StudentCode</span></td>
+                                        <td><strong>@st.FullName</strong><br /><small class="muted-cell">@st.Email</small></td>
+                                        <td>
+                                            @if (hasRec)
+                                            {
+                                                <span class="status-pill @(rec!.Status == AttendanceStatuses.Absent ? "status-inactive" : "status-active")">
+                                                    Đã điểm danh: @AttendanceStatuses.GetLabel(rec.Status)
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="perm-tag">Chưa điểm danh</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <select name="status_@st.Id" class="att-status-select" style="min-height: 34px; padding: 0 10px; border: 1px solid #cdd6cc; border-radius: 8px; background: #fff;">
+                                                @foreach (var (val, label) in AttendanceStatuses.All)
+                                                {
+                                                    <option value="@val" selected="@(string.Equals(currentStatus, val, StringComparison.OrdinalIgnoreCase))">@label</option>
+                                                }
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <input name="notes_@st.Id" value="@(rec?.Notes)" maxlength="200" placeholder="Ghi chú (nếu có)..."
+                                                   style="width: 100%; min-width: 180px; min-height: 34px; padding: 0 10px; border: 1px solid #cdd6cc; border-radius: 8px;" />
+                                        </td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="form-action" style="margin-top: 16px;">
+                            <button class="button button-dark" type="submit">Lưu điểm danh Tiết @selectedPeriod &amp; Gửi thông báo <span>↗</span></button>
+                        </div>
+                    </form>
+                }
+            }
+        }
+    </section>
+
+    @if (selectedClass is not null && classHistory.Count > 0)
+    {
+        var groupedSessions = classHistory
+            .GroupBy(r => new { r.Date, r.Period })
+            .OrderByDescending(g => g.Key.Date)
+            .ThenByDescending(g => g.Key.Period)
+            .ToList();
+
+        <section class="content-section list-section">
+            <div class="section-heading"><div><div class="eyebrow">LỊCH SỬ ĐIỂM DANH LỚP @selectedClass.ClassCode</div><h2>Các tiết đã điểm danh (@groupedSessions.Count tiết)</h2></div></div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>NGÀY</th><th>TIẾT / GIỜ HỌC</th><th>CÓ MẶT</th><th>ĐI MUỘN</th><th>VẮNG</th><th>CÓ PHÉP</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var g in groupedSessions)
+                    {
+                        var gSlot = ClassPeriodSchedule.GetSlot(g.Key.Period);
+                        <tr>
+                            <td><strong>@g.Key.Date.ToString("dd/MM/yyyy")</strong></td>
+                            <td><span class="code-tag">Tiết @g.Key.Period</span> <small class="muted-cell">@gSlot.Range</small></td>
+                            <td><span class="status-pill status-active">@g.Count(x => x.Status == AttendanceStatuses.Present)</span></td>
+                            <td>@g.Count(x => x.Status == AttendanceStatuses.Late)</td>
+                            <td><span class="status-pill @(g.Any(x => x.Status == AttendanceStatuses.Absent) ? "status-inactive" : "")">@g.Count(x => x.Status == AttendanceStatuses.Absent)</span></td>
+                            <td>@g.Count(x => x.Status == AttendanceStatuses.Excused)</td>
+                            <td class="actions">
+                                <a class="action-link" asp-action="Index" asp-route-classId="@selectedClass.Id" asp-route-date="@g.Key.Date.ToString("yyyy-MM-dd")" asp-route-period="@g.Key.Period">Xem / Sửa</a>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    <script>
+        function markAllPresent() {
+            document.querySelectorAll('.att-status-select').forEach(sel => { sel.value = 'Present'; });
+        }
+    </script>
+}
+else
+{
+    var myClasses = ViewBag.MyClasses as IReadOnlyList<SubjectClass> ?? [];
+    var selectedClassId = ViewBag.SelectedClassId as int?;
+    var studentRecords = ViewBag.StudentRecords as IReadOnlyList<AttendanceRecord> ?? [];
+    var todayRecords = ViewBag.TodayRecords as IReadOnlyList<AttendanceRecord> ?? [];
+    var presentCount = studentRecords.Count(r => r.Status == AttendanceStatuses.Present);
+    var lateOrExcusedCount = studentRecords.Count(r => r.Status == AttendanceStatuses.Late || r.Status == AttendanceStatuses.Excused);
+    var absentCount = studentRecords.Count(r => r.Status == AttendanceStatuses.Absent);
+    var attendanceRate = studentRecords.Count > 0 ? Math.Round((presentCount + lateOrExcusedCount) * 100.0 / studentRecords.Count, 1) : 100.0;
+
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">CHUYÊN CẦN SINH VIÊN · THEO TỪNG TIẾT</div>
+            <h1>Trạng thái <em>điểm danh của tôi.</em></h1>
+            <p class="page-subtitle">Theo dõi bạn đã được điểm danh hay chưa ở từng tiết học. Mỗi lần điểm danh đều gửi thông báo lên chuông thông báo.</p>
+        </div>
+        <span class="count-chip">@studentRecords.Count tiết đã ghi nhận</span>
+    </div>
+
+    <div class="detail-meta-grid">
+        <div class="detail-meta-card"><small>Tỷ lệ chuyên cần</small><strong>@attendanceRate%</strong></div>
+        <div class="detail-meta-card"><small>Số tiết Có mặt</small><strong>@presentCount tiết</strong></div>
+        <div class="detail-meta-card"><small>Đi muộn / Có phép</small><strong>@lateOrExcusedCount tiết</strong></div>
+        <div class="detail-meta-card"><small>Số tiết Vắng</small><strong>@absentCount tiết</strong></div>
+    </div>
+
+    <section class="content-section list-section">
+        <div class="section-heading"><div><div class="eyebrow">HÔM NAY (@DateTime.Today.ToString("dd/MM/yyyy"))</div><h2>Kiểm tra đã điểm danh hay chưa</h2></div></div>
+        @if (myClasses.Count == 0)
+        {
+            <div class="empty-state">Bạn chưa đăng ký lớp học phần nào.</div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>LỚP HỌC PHẦN</th><th>LỊCH HỌC</th><th>TRẠNG THÁI TỪNG TIẾT HÔM NAY</th></tr></thead>
+                    <tbody>
+                    @foreach (var c in myClasses)
+                    {
+                        <tr>
+                            <td><span class="code-tag">@c.ClassCode</span> <strong>@c.Course?.Name</strong></td>
+                            <td class="muted-cell">@c.ScheduleText</td>
+                            <td>
+                                <div class="perm-tags">
+                                    @for (var p = c.StartPeriod; p <= c.EndPeriod; p++)
+                                    {
+                                        var slot = ClassPeriodSchedule.GetSlot(p);
+                                        var rec = todayRecords.FirstOrDefault(r => r.SubjectClassId == c.Id && r.Period == p);
+                                        if (rec is not null)
+                                        {
+                                            <span class="status-pill @(rec.Status == AttendanceStatuses.Absent ? "status-inactive" : "status-active")">
+                                                Tiết @p (@slot.Range): @AttendanceStatuses.GetLabel(rec.Status)
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="perm-tag">Tiết @p (@slot.Range): Chưa điểm danh</span>
+                                        }
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="content-section list-section">
+        <div class="section-heading"><div><div class="eyebrow">LỊCH SỬ CHI TIẾT</div><h2>Tất cả các tiết đã được điểm danh</h2></div></div>
+        <form method="get" class="filter-bar">
+            <select name="classId" onchange="this.form.submit()">
+                <option value="">Tất cả lớp học phần</option>
+                @foreach (var c in myClasses)
+                {
+                    <option value="@c.Id" selected="@(c.Id == selectedClassId)">@c.ClassCode · @c.Course?.Name</option>
+                }
+            </select>
+        </form>
+        @if (studentRecords.Count == 0)
+        {
+            <div class="empty-state">Chưa có bản ghi điểm danh nào được tạo cho bạn.</div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>NGÀY</th><th>TIẾT / GIỜ HỌC</th><th>LỚP / MÔN HỌC</th><th>TRẠNG THÁI</th><th>GHI CHÚ</th><th>NGƯỜI ĐIỂM DANH</th></tr></thead>
+                    <tbody>
+                    @foreach (var r in studentRecords)
+                    {
+                        var slot = ClassPeriodSchedule.GetSlot(r.Period);
+                        <tr>
+                            <td><strong>@r.Date.ToString("dd/MM/yyyy")</strong></td>
+                            <td><span class="code-tag">Tiết @r.Period</span> <small class="muted-cell">@slot.Range</small></td>
+                            <td><strong>@r.SubjectClass?.ClassCode</strong> · @r.SubjectClass?.Course?.Name</td>
+                            <td>
+                                <span class="status-pill @(r.Status == AttendanceStatuses.Absent ? "status-inactive" : "status-active")">
+                                    @AttendanceStatuses.GetLabel(r.Status)
+                                </span>
+                            </td>
+                            <td class="muted-cell">@(r.Notes ?? "—")</td>
+                            <td class="muted-cell">@(r.MarkedBy?.FullName ?? "—") · @r.MarkedAt.ToLocalTime().ToString("HH:mm")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}

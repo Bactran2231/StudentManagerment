@@ -1,0 +1,148 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Bảng điều khiển";
+    var isAdmin = User.IsInRole(SystemRoles.Admin);
+    var isStudent = User.IsInRole(SystemRoles.Student);
+}
+<div class="page-heading dashboard-heading">
+    <div>
+        <div class="eyebrow">@DateTime.Today.ToString("dddd, dd.MM.yyyy", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")).ToUpperInvariant() · @Model.CurrentUserRole.ToUpperInvariant()</div>
+        <h1>Xin chào, <em>@Model.CurrentUserName.</em></h1>
+        <p class="page-subtitle">Tổng quan nhanh về hoạt động đào tạo của bạn.</p>
+    </div>
+    @if (isAdmin)
+    {
+        <a class="button button-dark" asp-controller="Enrollments" asp-action="Index"><span>+</span> Ghi danh sinh viên</a>
+    }
+    else
+    {
+        <a class="button button-dark" asp-controller="Enrollments" asp-action="Index">Xem ghi danh <span>↗</span></a>
+    }
+</div>
+
+<div class="stats-grid">
+    @if (isStudent)
+    {
+        <article class="stat-panel stat-green">
+            <div class="stat-top"><span>GHI DANH CỦA TÔI</span><span class="stat-symbol">GD</span></div>
+            <strong>@Model.EnrollmentCount.ToString("D2")</strong>
+            <a asp-controller="Enrollments" asp-action="Index">Học phần đã đăng ký <span>↗</span></a>
+        </article>
+    }
+    else
+    {
+        <article class="stat-panel stat-green">
+            <div class="stat-top"><span>TỔNG SINH VIÊN</span><span class="stat-symbol">SV</span></div>
+            <strong>@Model.StudentCount.ToString("D2")</strong>
+            <a asp-controller="Students" asp-action="Index">Danh sách sinh viên <span>↗</span></a>
+        </article>
+    }
+    <article class="stat-panel stat-coral">
+        <div class="stat-top"><span>HỌC PHẦN</span><span class="stat-symbol">HP</span></div>
+        <strong>@Model.CourseCount.ToString("D2")</strong>
+        <a asp-controller="Courses" asp-action="Index">Danh sách học phần <span>↗</span></a>
+    </article>
+    <article class="stat-panel stat-yellow">
+        <div class="stat-top"><span>@(isAdmin ? "GHI DANH / TÀI KHOẢN" : "GIẢNG VIÊN")</span><span class="stat-symbol">@(isAdmin ? "GD" : "GV")</span></div>
+        <strong>@(isAdmin ? Model.EnrollmentCount.ToString("D2") : Model.InstructorCount.ToString("D2"))</strong>
+        @if (isAdmin)
+        {
+            <a asp-controller="Users" asp-action="Index">@Model.UserCount tài khoản · @Model.RoleCount role <span>↗</span></a>
+        }
+        else
+        {
+            <a asp-controller="Instructors" asp-action="Index">Danh sách giảng viên <span>↗</span></a>
+        }
+    </article>
+</div>
+
+<div class="dashboard-grid">
+    @if (isStudent)
+    {
+        <section class="content-section">
+            <div class="section-heading">
+                <div><div class="eyebrow">HỌC TẬP CÁ NHÂN</div><h2>Học phần đã ghi danh</h2></div>
+                <a class="text-link" asp-controller="Enrollments" asp-action="Index">Xem tất cả <span>↗</span></a>
+            </div>
+            @if (Model.RecentEnrollments.Count == 0)
+            {
+                <div class="empty-state">Bạn chưa có học phần nào được ghi danh.</div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>MÃ HP</th><th>HỌC PHẦN</th><th>GIẢNG VIÊN</th><th>NGÀY GHI DANH</th></tr></thead>
+                        <tbody>
+                        @foreach (var item in Model.RecentEnrollments)
+                        {
+                            <tr>
+                                <td><span class="code-tag">@item.Course?.CourseCode</span></td>
+                                <td><strong>@item.Course?.Name</strong></td>
+                                <td class="muted-cell">@(item.Course?.Instructor?.FullName ?? "Chưa phân công")</td>
+                                <td class="muted-cell">@item.EnrolledAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+    else
+    {
+        <section class="content-section">
+            <div class="section-heading">
+                <div><div class="eyebrow">CẬP NHẬT GẦN ĐÂY</div><h2>Sinh viên mới</h2></div>
+                <a class="text-link" asp-controller="Students" asp-action="Index">Xem tất cả <span>↗</span></a>
+            </div>
+            @if (Model.RecentStudents.Count == 0)
+            {
+                <div class="empty-state">Chưa có sinh viên nào.</div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>SINH VIÊN</th><th>MÃ SỐ</th><th>EMAIL</th><th>NGÀY NHẬP HỌC</th></tr></thead>
+                        <tbody>
+                        @foreach (var student in Model.RecentStudents)
+                        {
+                            <tr>
+                                <td><span class="person-cell"><span class="avatar">@student.FullName[..1]</span><strong>@student.FullName</strong></span></td>
+                                <td><span class="code-tag">@student.StudentCode</span></td>
+                                <td class="muted-cell">@student.Email</td>
+                                <td class="muted-cell">@student.EnrolledOn.ToString("dd/MM/yyyy")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+
+    <section class="content-section course-overview">
+        <div class="section-heading">
+            <div><div class="eyebrow">CHƯƠNG TRÌNH HỌC</div><h2>Học phần</h2></div>
+            <a class="text-link" asp-controller="Courses" asp-action="Index">@(isAdmin ? "Quản lý" : "Xem tất cả") <span>↗</span></a>
+        </div>
+        @if (Model.Courses.Count == 0)
+        {
+            <div class="empty-state">Chưa có học phần nào.</div>
+        }
+        else
+        {
+            <div class="course-list">
+            @foreach (var course in Model.Courses)
+            {
+                <div class="course-row">
+                    <span class="course-index">@course.CourseCode</span>
+                    <div><strong>@course.Name</strong><small>@(course.Instructor?.FullName ?? "Chưa phân công giảng viên")</small></div>
+                    <span class="credit-count">@course.Credits TC</span>
+                </div>
+            }
+            </div>
+        }
+    </section>
+</div>

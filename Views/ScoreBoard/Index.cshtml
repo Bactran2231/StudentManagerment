@@ -1,0 +1,103 @@
+@model ScoreBoardSummary
+@{
+    ViewData["Title"] = "Bảng điểm & GPA";
+    var semesters = ViewBag.Semesters as IReadOnlyList<Semester> ?? [];
+    var selectedSemesterId = ViewBag.SelectedSemesterId as int?;
+    var targetEmail = ViewBag.TargetEmail as string;
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">KẾT QUẢ HỌC TẬP · SCOREBOARD</div>
+        <h1>Bảng điểm <em>tổng hợp.</em></h1>
+        <p class="page-subtitle">
+            @(Model.Student is not null
+                ? $"{Model.Student.StudentCode} · {Model.Student.FullName} · Khoa: {Model.Student.Faculty?.Name ?? "Chưa cập nhật"} · Hệ: {Model.Student.TrainingForm?.Name ?? "Chưa cập nhật"}"
+                : "Xem điểm thành phần, điểm chữ, hệ 4 và GPA tích lũy.")
+        </p>
+    </div>
+    <a class="button button-dark" asp-action="ExportCsv" asp-route-semesterId="@selectedSemesterId" asp-route-studentEmail="@targetEmail">Xuất Excel / CSV ↓</a>
+</div>
+
+<div class="detail-meta-grid">
+    <div class="detail-meta-card"><small>GPA Hệ 10</small><strong>@(Model.Gpa10.HasValue ? $"{Model.Gpa10:0.00} / 10" : "Chưa có điểm")</strong></div>
+    <div class="detail-meta-card"><small>GPA Hệ 4</small><strong>@(Model.Gpa4.HasValue ? $"{Model.Gpa4:0.00} / 4.00" : "Chưa có điểm")</strong></div>
+    <div class="detail-meta-card"><small>Tín chỉ đã tích lũy</small><strong>@Model.PassedCredits / @Model.TotalCredits TC</strong></div>
+    <div class="detail-meta-card"><small>Tổng số học phần</small><strong>@Model.Rows.Count học phần</strong></div>
+</div>
+
+<section class="content-section list-section">
+    <form method="get" class="filter-bar">
+        <input type="hidden" name="studentEmail" value="@targetEmail" />
+        <select name="semesterId" onchange="this.form.submit()">
+            <option value="">Tất cả học kỳ (Tích lũy)</option>
+            @foreach (var s in semesters)
+            {
+                <option value="@s.Id" selected="@(s.Id == selectedSemesterId)">@s.Name (@s.AcademicYear)</option>
+            }
+        </select>
+    </form>
+
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty-state">Chưa có dữ liệu bảng điểm cho lựa chọn này.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>HỌC KỲ</th>
+                        <th>MÃ MÔN</th>
+                        <th>TÊN MÔN HỌC</th>
+                        <th>TC</th>
+                        <th>ĐIỂM THÀNH PHẦN</th>
+                        <th>HỆ 10</th>
+                        <th>ĐIỂM CHỮ</th>
+                        <th>HỆ 4</th>
+                        <th>TRẠNG THÁI</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    <tr>
+                        <td class="muted-cell">@r.SemesterLabel</td>
+                        <td><span class="code-tag">@r.CourseCode</span></td>
+                        <td><strong>@r.CourseName</strong>@if (!string.IsNullOrEmpty(r.ClassCode)){<br /><small class="muted-cell">Lớp @r.ClassCode</small>}</td>
+                        <td>@r.Credits</td>
+                        <td>
+                            @if (r.Components.Count == 0)
+                            {
+                                <span class="muted-cell">—</span>
+                            }
+                            else
+                            {
+                                <div class="perm-tags">
+                                    @foreach (var (cName, weight, score) in r.Components)
+                                    {
+                                        <span class="perm-tag">@cName (@weight%): @(score.HasValue ? score.Value.ToString("0.0") : "—")</span>
+                                    }
+                                </div>
+                            }
+                        </td>
+                        <td>
+                            @if (r.FinalScore10.HasValue)
+                            {
+                                <span class="score-badge @(r.FinalScore10 < 5 ? "score-low" : "")">@r.FinalScore10.Value.ToString("0.00")</span>
+                            }
+                            else
+                            {
+                                <span class="muted-cell">—</span>
+                            }
+                        </td>
+                        <td><strong>@r.LetterGrade</strong></td>
+                        <td>@(r.GradePoint4.HasValue ? r.GradePoint4.Value.ToString("0.0") : "—")</td>
+                        <td><span class="status-pill @(r.Status == EnrollmentStatuses.Dropped ? "status-inactive" : "status-active")">@EnrollmentStatuses.GetLabel(r.Status)</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

@@ -1,0 +1,134 @@
+@{
+    ViewData["Title"] = "Đăng ký học phần";
+    var semesters = ViewBag.Semesters as IReadOnlyList<Semester> ?? [];
+    var activeSemester = ViewBag.ActiveSemester as Semester;
+    var registered = ViewBag.RegisteredClasses as IReadOnlyList<SubjectClass> ?? [];
+    var available = ViewBag.AvailableClasses as IReadOnlyList<SubjectClass> ?? [];
+    var conflictMap = ViewBag.ConflictMap as Dictionary<int, string> ?? [];
+    var search = ViewBag.Search as string;
+    var isOpen = activeSemester?.RegistrationStatus == SemesterRegistrationStatuses.Open;
+    var totalRegisteredCredits = registered.Sum(c => c.Course?.Credits ?? 0);
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">CỔNG SINH VIÊN · ĐKHP</div>
+        <h1>Đăng ký <em>học phần.</em></h1>
+        <p class="page-subtitle">Tự chọn lớp học phần trong học kỳ đang mở. Hệ thống tự động cảnh báo trùng lịch học và sĩ số.</p>
+    </div>
+    <span class="count-chip">@registered.Count lớp · @totalRegisteredCredits tín chỉ</span>
+</div>
+
+<section class="content-section list-section">
+    <form method="get" class="filter-bar">
+        <select name="semesterId" onchange="this.form.submit()">
+            @foreach (var s in semesters)
+            {
+                <option value="@s.Id" selected="@(s.Id == activeSemester?.Id)">@s.Name (@s.AcademicYear) · @SemesterRegistrationStatuses.GetLabel(s.RegistrationStatus)</option>
+            }
+        </select>
+        <input class="search-input" type="search" name="search" value="@search" placeholder="Tìm lớp chưa đăng ký theo mã lớp, tên môn, giảng viên..." />
+        <button class="button button-dark" type="submit">Tìm</button>
+        <a class="button button-light" asp-controller="Schedule" asp-action="Index" asp-route-semesterId="@activeSemester?.Id">Xem Thời khóa biểu ↗</a>
+    </form>
+
+    @if (!(ViewBag.HasStudentProfile is true))
+    {
+        <div class="notice notice-error">Tài khoản hiện tại chưa có hồ sơ Sinh viên liên kết (dành cho tài khoản Sinh viên).</div>
+    }
+
+    <div class="section-heading"><div><div class="eyebrow">ĐÃ ĐĂNG KÝ (@registered.Count LỚP)</div><h2>Danh sách lớp bạn đã đăng ký</h2></div></div>
+    @if (registered.Count == 0)
+    {
+        <div class="empty-state">Bạn chưa đăng ký lớp học phần nào trong học kỳ này.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>MÃ LỚP</th><th>MÔN HỌC</th><th>TC</th><th>GIẢNG VIÊN</th><th>LỊCH HỌC</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var c in registered)
+                {
+                    <tr>
+                        <td><span class="code-tag">@c.ClassCode</span></td>
+                        <td><strong>@c.Course?.Name</strong></td>
+                        <td>@c.Course?.Credits</td>
+                        <td class="muted-cell">@(c.Instructor?.FullName ?? "Chưa phân công")</td>
+                        <td>@c.ScheduleText</td>
+                        <td class="actions">
+                            <a class="action-link" asp-controller="SubjectClasses" asp-action="Details" asp-route-id="@c.Id">Vào lớp</a>
+                            @if (isOpen)
+                            {
+                                <form asp-action="Unregister" method="post" onsubmit="return confirm('Hủy đăng ký lớp này?');">
+                                    <input type="hidden" name="subjectClassId" value="@c.Id" />
+                                    <input type="hidden" name="semesterId" value="@activeSemester?.Id" />
+                                    <button class="action-link danger-link" type="submit">Hủy ĐK</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="content-section list-section">
+    <div class="section-heading"><div><div class="eyebrow">LỚP ĐANG MỞ (@available.Count LỚP)</div><h2>Các lớp học phần có thể đăng ký</h2></div></div>
+    @if (!isOpen)
+    {
+        <div class="empty-state">Học kỳ này hiện đang ở trạng thái: <strong>@SemesterRegistrationStatuses.GetLabel(activeSemester?.RegistrationStatus)</strong>.</div>
+    }
+    else if (available.Count == 0)
+    {
+        <div class="empty-state">Không còn lớp học phần nào phù hợp để đăng ký.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>MÃ LỚP</th><th>MÔN HỌC</th><th>TC</th><th>GIẢNG VIÊN</th><th>LỊCH HỌC</th><th>SĨ SỐ</th><th>TRẠNG THÁI</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var c in available)
+                {
+                    var hasConflict = conflictMap.TryGetValue(c.Id, out var conflictCode);
+                    var isFull = c.Enrollments.Count >= c.MaxCapacity;
+                    <tr>
+                        <td><span class="code-tag">@c.ClassCode</span></td>
+                        <td><strong>@c.Course?.Name</strong></td>
+                        <td>@c.Course?.Credits</td>
+                        <td class="muted-cell">@(c.Instructor?.FullName ?? "Chưa phân công")</td>
+                        <td>@c.ScheduleText</td>
+                        <td>@c.Enrollments.Count / @c.MaxCapacity</td>
+                        <td>
+                            @if (hasConflict)
+                            {
+                                <span class="status-pill status-inactive">Trùng lịch @conflictCode</span>
+                            }
+                            else if (isFull)
+                            {
+                                <span class="status-pill status-inactive">Đủ sĩ số</span>
+                            }
+                            else
+                            {
+                                <span class="status-pill status-active">Có thể ĐK</span>
+                            }
+                        </td>
+                        <td class="actions">
+                            @if (!hasConflict && !isFull)
+                            {
+                                <form asp-action="Register" method="post">
+                                    <input type="hidden" name="subjectClassId" value="@c.Id" />
+                                    <input type="hidden" name="semesterId" value="@activeSemester?.Id" />
+                                    <button class="button button-dark" style="padding: 6px 12px; font-size: 12px;" type="submit">Đăng ký +</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

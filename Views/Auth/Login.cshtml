@@ -1,0 +1,126 @@
+@model LoginRequest
+@{
+    Layout = null;
+    var returnUrl = ViewBag.ReturnUrl as string;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Đăng nhập · EduCore</title>
+    <link rel="icon" type="image/svg+xml" href="~/images/educore-logo.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script src="~/js/protected-route.js" asp-append-version="true"></script>
+    <script>
+        ProtectedRoute.redirectIfAuthenticated();
+    </script>
+</head>
+<body>
+    <main class="auth-shell">
+        <div class="auth-card">
+            <aside class="auth-aside">
+                <div>
+                    <div class="brand">
+                        <img src="~/images/educore-logo.svg" alt="EduCore Logo" class="brand-logo" />
+                        <span>EduCore<span class="brand-dot">.</span><small>CỔNG ĐÀO TẠO ĐẠI HỌC</small></span>
+                    </div>
+                    <div class="eyebrow" style="color: #9ec0a6;">BẢO MẬT JWT &amp; PROTECTED ROUTE</div>
+                    <h1>Cổng thông tin <em>đào tạo.</em></h1>
+                    <p>Mọi đường dẫn trong hệ thống đều được bảo vệ bằng JWT Token. Vui lòng đăng nhập để tiếp tục.</p>
+                </div>
+                <div class="demo-accounts">
+                    <div class="demo-accounts-title">TÀI KHOẢN MẪU (NHẤN ĐỂ ĐIỀN NHANH)</div>
+                    <button type="button" class="demo-btn" data-email="admin@gmail.com" data-password="123456">
+                        <strong>Admin · admin@gmail.com</strong><span>123456</span>
+                    </button>
+                    <button type="button" class="demo-btn" data-email="teacher@gmail.com" data-password="123456">
+                        <strong>Teacher · teacher@gmail.com</strong><span>123456</span>
+                    </button>
+                    <button type="button" class="demo-btn" data-email="student@gmail.com" data-password="123456">
+                        <strong>Student · student@gmail.com</strong><span>123456</span>
+                    </button>
+                </div>
+            </aside>
+            <section class="auth-main">
+                <div class="eyebrow">XÁC THỰC NGƯỜI DÙNG</div>
+                <h2>Đăng nhập hệ thống</h2>
+                <p class="page-subtitle">Đăng nhập sẽ cấp phát JWT Token để xác thực truy cập.</p>
+
+                <form id="loginForm" asp-action="Login" method="post" class="auth-form">
+                    <input type="hidden" id="returnUrl" name="returnUrl" value="@returnUrl" />
+                    <div id="authError" class="auth-error">@Html.ValidationSummary(true)</div>
+                    <div class="field">
+                        <label for="Email">Email</label>
+                        <input id="Email" name="Email" type="email" value="@Model.Email" required placeholder="admin@gmail.com" autocomplete="username" />
+                    </div>
+                    <div class="field">
+                        <label for="Password">Mật khẩu</label>
+                        <input id="Password" name="Password" type="password" required placeholder="••••••" autocomplete="current-password" />
+                    </div>
+                    <button class="button button-dark" type="submit" id="loginSubmitBtn">Đăng nhập &amp; Nhận JWT <span>↗</span></button>
+                </form>
+
+                <div class="auth-switch">
+                    <a asp-controller="Auth" asp-action="ForgotPassword">Quên mật khẩu?</a>
+                    <span class="muted-cell" style="display:block; margin-top:6px; font-size:12px;">Tài khoản Sinh viên &amp; Giảng viên do Quản trị viên (Admin) cấp tự động.</span>
+                </div>
+            </section>
+        </div>
+    </main>
+    <script>
+        (function () {
+            const form = document.getElementById('loginForm');
+            const emailInput = document.getElementById('Email');
+            const passwordInput = document.getElementById('Password');
+            const returnUrlInput = document.getElementById('returnUrl');
+            const errorBox = document.getElementById('authError');
+            const submitBtn = document.getElementById('loginSubmitBtn');
+
+            document.querySelectorAll('.demo-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    emailInput.value = btn.dataset.email || '';
+                    passwordInput.value = btn.dataset.password || '';
+                    errorBox.textContent = '';
+                });
+            });
+
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                errorBox.textContent = '';
+                submitBtn.disabled = true;
+
+                try {
+                    const response = await fetch('/api/auth/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({
+                            email: emailInput.value.trim(),
+                            password: passwordInput.value
+                        })
+                    });
+
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok || !data.token) {
+                        errorBox.textContent = data.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.';
+                        submitBtn.disabled = false;
+                        return;
+                    }
+
+                    ProtectedRoute.setSession(data.token, data.user);
+                    const next = returnUrlInput.value;
+                    window.location.replace(next && next.startsWith('/') ? next : '/');
+                } catch {
+                    errorBox.textContent = 'Không thể kết nối tới máy chủ.';
+                    submitBtn.disabled = false;
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
+

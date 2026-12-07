@@ -1,0 +1,210 @@
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var userName = User.FindFirstValue(ClaimTypes.Name) ?? "Người dùng";
+    var userRole = User.FindFirstValue(ClaimTypes.Role) ?? SystemRoles.Student;
+    var canViewStudents = User.HasPermission(Permissions.StudentsView);
+    var canViewCourses = User.HasPermission(Permissions.CoursesView);
+    var canViewInstructors = User.HasPermission(Permissions.InstructorsView);
+    var canManageFaculties = User.HasPermission(Permissions.FacultiesManage);
+    var canManageRoles = User.HasPermission(Permissions.RolesManage);
+    var canManageUsers = User.HasPermission(Permissions.UsersManage);
+    var roleBadgeClass = userRole switch
+    {
+        SystemRoles.Admin => "role-badge role-badge-admin",
+        SystemRoles.Teacher => "role-badge role-badge-teacher",
+        _ => "role-badge role-badge-student"
+    };
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · EduCore</title>
+    <link rel="icon" type="image/svg+xml" href="~/images/educore-logo.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script src="~/js/protected-route.js" asp-append-version="true"></script>
+    <script>
+        ProtectedRoute.syncSession();
+    </script>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" asp-controller="Home" asp-action="Index">
+                <img src="~/images/educore-logo.svg" alt="EduCore Logo" class="brand-logo" />
+                <span>EduCore<span class="brand-dot">.</span><small>CỔNG ĐÀO TẠO ĐẠI HỌC</small></span>
+            </a>
+            <div class="nav-label">TỔNG QUAN</div>
+            <nav class="main-nav" aria-label="Điều hướng chính">
+                <a class="nav-link @(currentController == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index">
+                    <span class="nav-icon">01</span> Bảng điều khiển
+                </a>
+                <a class="nav-link @(currentController == "Schedule" ? "active" : "")" asp-controller="Schedule" asp-action="Index">
+                    <span class="nav-icon">TK</span> Thời khóa biểu
+                </a>
+                <a class="nav-link @(currentController == "Attendance" ? "active" : "")" asp-controller="Attendance" asp-action="Index">
+                    <span class="nav-icon">ĐD</span> Điểm danh
+                </a>
+                <a class="nav-link @(currentController == "CourseRegistry" ? "active" : "")" asp-controller="CourseRegistry" asp-action="Index">
+                    <span class="nav-icon">ĐK</span> Đăng ký học phần
+                </a>
+                <a class="nav-link @(currentController == "ScoreBoard" ? "active" : "")" asp-controller="ScoreBoard" asp-action="Index">
+                    <span class="nav-icon">GP</span> Bảng điểm &amp; GPA
+                </a>
+                <a class="nav-link @(currentController == "Notifications" ? "active" : "")" asp-controller="Notifications" asp-action="Index">
+                    <span class="nav-icon">TB</span> Thông báo
+                </a>
+                <a class="nav-link @(currentController == "Account" ? "active" : "")" asp-controller="Account" asp-action="Profile">
+                    <span class="nav-icon">ID</span> Hồ sơ cá nhân
+                </a>
+            </nav>
+            <div class="nav-label">QUẢN LÝ ĐÀO TẠO</div>
+            <nav class="main-nav" aria-label="Quản lý dữ liệu">
+                <a class="nav-link @(currentController == "SubjectClasses" ? "active" : "")" asp-controller="SubjectClasses" asp-action="Index">
+                    <span class="nav-icon">LP</span> Lớp học phần &amp; HK
+                </a>
+                @if (canManageFaculties)
+                {
+                    <a class="nav-link @(currentController == "Faculties" ? "active" : "")" asp-controller="Faculties" asp-action="Index">
+                        <span class="nav-icon">KH</span> Khoa &amp; Hệ đào tạo
+                    </a>
+                }
+                @if (canViewStudents)
+                {
+                    <a class="nav-link @(currentController == "Students" ? "active" : "")" asp-controller="Students" asp-action="Index">
+                        <span class="nav-icon">02</span> Sinh viên
+                    </a>
+                }
+                @if (canViewCourses)
+                {
+                    <a class="nav-link @(currentController == "Courses" ? "active" : "")" asp-controller="Courses" asp-action="Index">
+                        <span class="nav-icon">03</span> Học phần
+                    </a>
+                }
+                @if (canViewInstructors)
+                {
+                    <a class="nav-link @(currentController == "Instructors" ? "active" : "")" asp-controller="Instructors" asp-action="Index">
+                        <span class="nav-icon">04</span> Giảng viên
+                    </a>
+                }
+                <a class="nav-link @(currentController == "Enrollments" ? "active" : "")" asp-controller="Enrollments" asp-action="Index">
+                    <span class="nav-icon">05</span> Ghi danh &amp; Điểm
+                </a>
+            </nav>
+            @if (canManageRoles || canManageUsers)
+            {
+                <div class="nav-label">PHÂN QUYỀN &amp; HỆ THỐNG</div>
+                <nav class="main-nav" aria-label="Phân quyền người dùng">
+                    @if (canManageRoles)
+                    {
+                        <a class="nav-link @(currentController == "Roles" ? "active" : "")" asp-controller="Roles" asp-action="Index">
+                            <span class="nav-icon">06</span> Vai trò (Role)
+                        </a>
+                    }
+                    @if (canManageUsers)
+                    {
+                        <a class="nav-link @(currentController == "Users" ? "active" : "")" asp-controller="Users" asp-action="Index">
+                            <span class="nav-icon">07</span> Tài khoản (User)
+                        </a>
+                    }
+                    <a class="nav-link" href="/swagger" target="_blank" rel="noopener">
+                        <span class="nav-icon">API</span> Swagger Docs ↗
+                    </a>
+                </nav>
+            }
+            <div class="sidebar-foot">
+                <div class="sidebar-rule"></div>
+                <span class="status-dot"></span> JWT ProtectedRoute bật
+                <small>@userName · @userRole</small>
+            </div>
+        </aside>
+        <main class="main-area">
+            <header class="topbar">
+                <span class="topbar-context">HỆ THỐNG ĐÀO TẠO <span>/</span> @ViewData["Title"]</span>
+                <div class="topbar-actions">
+                    <a class="bell-link" asp-controller="Notifications" asp-action="Index" title="Thông báo">
+                        🔔 <span id="notifBadge" class="bell-badge" hidden>0</span>
+                    </a>
+                    <a class="topbar-user" asp-controller="Account" asp-action="Profile" title="Hồ sơ cá nhân">@userName</a>
+                    <span class="@roleBadgeClass">@userRole</span>
+                    <button type="button" class="btn-token" id="toggleTokenBtn">JWT Token</button>
+                    <button type="button" class="btn-logout" id="logoutBtn">Đăng xuất</button>
+                </div>
+            </header>
+            <section class="page-content">
+                <div id="tokenDrawer" class="token-drawer" hidden>
+                    <div class="token-drawer-head">
+                        <span>JWT TOKEN ĐANG LƯU TRONG LOCALSTORAGE (PROTECTEDROUTE)</span>
+                        <button type="button" class="action-link" id="copyTokenBtn">Sao chép token</button>
+                    </div>
+                    <div class="token-box" id="tokenPreview"></div>
+                </div>
+                @if (TempData["Notice"] is string notice)
+                {
+                    <div class="notice" role="status">@notice</div>
+                }
+                @if (TempData["Error"] is string error)
+                {
+                    <div class="notice notice-error" role="alert">@error</div>
+                }
+                @RenderBody()
+            </section>
+            <footer class="page-footer">EDUCORE <span>·</span> CỔNG ĐÀO TẠO ĐẠI HỌC · JWT &amp; RBAC</footer>
+        </main>
+    </div>
+    <script>
+        (function () {
+            const logoutBtn = document.getElementById('logoutBtn');
+            const toggleTokenBtn = document.getElementById('toggleTokenBtn');
+            const tokenDrawer = document.getElementById('tokenDrawer');
+            const tokenPreview = document.getElementById('tokenPreview');
+            const copyTokenBtn = document.getElementById('copyTokenBtn');
+            const notifBadge = document.getElementById('notifBadge');
+
+            if (notifBadge) {
+                ProtectedRoute.fetchWithAuth('/api/notifications/unread-count')
+                    .then(r => r.ok ? r.json() : null)
+                    .then(data => {
+                        if (data && data.unreadCount > 0) {
+                            notifBadge.textContent = data.unreadCount > 99 ? '99+' : String(data.unreadCount);
+                            notifBadge.removeAttribute('hidden');
+                        }
+                    })
+                    .catch(() => {});
+            }
+
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', () => ProtectedRoute.logout());
+            }
+
+            if (toggleTokenBtn && tokenDrawer && tokenPreview) {
+                toggleTokenBtn.addEventListener('click', () => {
+                    const isHidden = tokenDrawer.hasAttribute('hidden');
+                    if (isHidden) {
+                        tokenPreview.textContent = ProtectedRoute.getToken() || '(Đang xác thực qua HttpOnly Cookie)';
+                        tokenDrawer.removeAttribute('hidden');
+                    } else {
+                        tokenDrawer.setAttribute('hidden', '');
+                    }
+                });
+            }
+
+            if (copyTokenBtn && tokenPreview) {
+                copyTokenBtn.addEventListener('click', async () => {
+                    const token = ProtectedRoute.getToken();
+                    if (token && navigator.clipboard) {
+                        await navigator.clipboard.writeText(token);
+                        copyTokenBtn.textContent = 'Đã sao chép!';
+                        setTimeout(() => { copyTokenBtn.textContent = 'Sao chép token'; }, 1500);
+                    }
+                });
+            }
+        })();
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

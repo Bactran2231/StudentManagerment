@@ -1,0 +1,125 @@
+@model IReadOnlyList<Notification>
+@{
+    ViewData["Title"] = "Thông báo";
+    var readIds = ViewBag.ReadIds as HashSet<int> ?? [];
+    var selectedType = ViewBag.SelectedType as string;
+    var search = ViewBag.Search as string;
+    var canCreate = ViewBag.CanCreate is true;
+    var canDelete = User.HasPermission(Permissions.NotificationsManage);
+    var classes = ViewBag.Classes as IReadOnlyList<SubjectClass> ?? [];
+    var unreadCount = Model.Count(n => !readIds.Contains(n.Id));
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">TRUNG TÂM THÔNG BÁO</div>
+        <h1>Thông báo <em>hệ thống.</em></h1>
+        <p class="page-subtitle">Cập nhật tin tức học vụ, lịch báo nghỉ / học bù và thông báo từ các lớp học phần.</p>
+    </div>
+    <div class="actions">
+        <span class="count-chip">@unreadCount chưa đọc</span>
+        @if (unreadCount > 0)
+        {
+            <form asp-action="MarkAllRead" method="post" style="display:inline;">
+                <button class="button button-light" type="submit">Đánh dấu tất cả đã đọc</button>
+            </form>
+        }
+    </div>
+</div>
+
+@if (canCreate)
+{
+    <section class="content-section form-section">
+        <div class="section-heading"><div><div class="eyebrow">PHÁT THÔNG BÁO MỚI</div><h2>Tạo thông báo</h2></div></div>
+        <form asp-action="Create" method="post" class="form-grid compact-form">
+            <div class="field"><label for="nTitle">Tiêu đề</label><input id="nTitle" name="title" required maxlength="180" placeholder="VD: Lịch thi cuối kỳ..." /></div>
+            <div class="field">
+                <label for="nType">Loại thông báo</label>
+                <select id="nType" name="type">
+                    @foreach (var (val, label) in NotificationTypes.All)
+                    {
+                        <option value="@val">@label</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="nRole">Đối tượng nhận</label>
+                <select id="nRole" name="targetRole">
+                    <option value="">Toàn trường</option>
+                    <option value="Student">Chỉ Sinh viên</option>
+                    <option value="Teacher">Chỉ Giảng viên (Teacher)</option>
+                    <option value="Admin">Chỉ Admin</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="nClass">Hoặc gửi riêng lớp</label>
+                <select id="nClass" name="subjectClassId">
+                    <option value="">— Không giới hạn lớp —</option>
+                    @foreach (var c in classes)
+                    {
+                        <option value="@c.Id">@c.ClassCode</option>
+                    }
+                </select>
+            </div>
+            <div class="field form-span"><label for="nContent">Nội dung chi tiết</label><textarea id="nContent" name="content" rows="2" required maxlength="2000" placeholder="Nhập nội dung thông báo..."></textarea></div>
+            <div class="form-action form-span"><button class="button button-dark" type="submit">Gửi thông báo <span>↗</span></button></div>
+        </form>
+    </section>
+}
+
+<section class="content-section list-section">
+    <form method="get" class="filter-bar">
+        <input class="search-input" type="search" name="search" value="@search" placeholder="Tìm theo tiêu đề, nội dung thông báo..." />
+        <select name="type">
+            <option value="">Tất cả loại</option>
+            @foreach (var (val, label) in NotificationTypes.All)
+            {
+                <option value="@val" selected="@(string.Equals(selectedType, val, StringComparison.OrdinalIgnoreCase))">@label</option>
+            }
+        </select>
+        <button class="button button-dark" type="submit">Lọc</button>
+    </form>
+
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state">Không có thông báo nào.</div>
+    }
+    else
+    {
+        @foreach (var n in Model)
+        {
+            var isRead = readIds.Contains(n.Id);
+            <article class="post-card @(isRead ? "" : "unread-card")">
+                <div class="post-head">
+                    <div>
+                        <span class="code-tag">@NotificationTypes.GetLabel(n.Type)</span>
+                        @if (n.SubjectClass is not null)
+                        {
+                            <span class="perm-tag">Lớp @n.SubjectClass.ClassCode</span>
+                        }
+                        @if (!isRead)
+                        {
+                            <span class="status-pill status-active">Mới</span>
+                        }
+                        <strong style="margin-left: 6px;">@n.Title</strong>
+                    </div>
+                    <div class="actions">
+                        <small class="muted-cell">@n.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+                        @if (!isRead)
+                        {
+                            <form asp-action="MarkRead" asp-route-id="@n.Id" method="post" style="display:inline;">
+                                <button class="action-link" type="submit">Đã đọc</button>
+                            </form>
+                        }
+                        @if (canDelete)
+                        {
+                            <form asp-action="Delete" asp-route-id="@n.Id" method="post" onsubmit="return confirm('Xóa thông báo này?');" style="display:inline;">
+                                <button class="action-link danger-link" type="submit">Xóa</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+                <p class="post-body">@n.Content</p>
+            </article>
+        }
+    }
+</section>

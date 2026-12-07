@@ -1,0 +1,15 @@
+@{
+    ViewData["Title"] = "Không có quyền truy cập";
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">HTTP 403 / ACCESS DENIED</div>
+        <h1>Bạn không có <em>quyền truy cập.</em></h1>
+        <p class="page-subtitle">Tài khoản hiện tại không đủ phân quyền cho chức năng này. Liên hệ Admin nếu bạn cần cấp quyền.</p>
+    </div>
+    <a class="button button-dark" asp-controller="Home" asp-action="Index">Về bảng điều khiển <span>↗</span></a>
+</div>
+<div class="empty-state">
+    Vai trò hiện tại của bạn: <strong>@(User.FindFirstValue(ClaimTypes.Role) ?? "Chưa xác định")</strong>.
+</div>
+

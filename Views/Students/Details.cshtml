@@ -1,0 +1,70 @@
+@model StudentDetailsViewModel
+@{
+    ViewData["Title"] = $"Hồ sơ {Model.Student.FullName}";
+    var canManage = User.HasPermission(Permissions.StudentsManage);
+    var canGrade = User.HasPermission(Permissions.EnrollmentsGrade);
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">CHI TIẾT SINH VIÊN / @Model.Student.StudentCode</div>
+        <h1>@Model.Student.FullName</h1>
+        <p class="page-subtitle">@Model.Student.Email · Nhập học @Model.Student.EnrolledOn.ToString("dd/MM/yyyy")</p>
+    </div>
+    <div class="actions">
+        <a class="button button-light" asp-action="Index">← Danh sách</a>
+        @if (canManage)
+        {
+            <a class="button button-dark" asp-action="Edit" asp-route-id="@Model.Student.Id">Sửa hồ sơ ↗</a>
+        }
+    </div>
+</div>
+
+<div class="detail-meta-grid">
+    <div class="detail-meta-card"><small>Mã sinh viên</small><strong>@Model.Student.StudentCode</strong></div>
+    <div class="detail-meta-card"><small>Số điện thoại</small><strong>@(Model.Student.PhoneNumber ?? "Chưa cập nhật")</strong></div>
+    <div class="detail-meta-card"><small>Số học phần / Tín chỉ</small><strong>@Model.Enrollments.Count HP · @Model.TotalCredits TC</strong></div>
+    <div class="detail-meta-card"><small>Điểm trung bình</small><strong>@(Model.AverageScore.HasValue ? $"{Model.AverageScore:0.00} / 10" : "Chưa có điểm")</strong></div>
+</div>
+
+<section class="content-section list-section">
+    <div class="section-heading"><div><div class="eyebrow">KẾT QUẢ HỌC TẬP</div><h2>Học phần đã ghi danh</h2></div></div>
+    @if (Model.Enrollments.Count == 0)
+    {
+        <div class="empty-state">Sinh viên này chưa được ghi danh vào học phần nào.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>MÃ HP</th><th>TÊN HỌC PHẦN</th><th>TÍN CHỈ</th><th>GIẢNG VIÊN</th><th>ĐIỂM</th><th>TRẠNG THÁI</th><th>GHI CHÚ</th>@if (canGrade){<th></th>}</tr></thead>
+                <tbody>
+                @foreach (var item in Model.Enrollments)
+                {
+                    <tr>
+                        <td><span class="code-tag">@item.Course?.CourseCode</span></td>
+                        <td><a class="text-link" asp-controller="Courses" asp-action="Details" asp-route-id="@item.CourseId"><strong>@item.Course?.Name</strong></a></td>
+                        <td>@item.Course?.Credits</td>
+                        <td class="muted-cell">@(item.Course?.Instructor?.FullName ?? "Chưa phân công")</td>
+                        <td>
+                            @if (item.Score.HasValue)
+                            {
+                                <span class="score-badge @(item.Score < 5 ? "score-low" : "")">@item.Score.Value.ToString("0.00")</span>
+                            }
+                            else
+                            {
+                                <span class="muted-cell">—</span>
+                            }
+                        </td>
+                        <td><span class="status-pill @(item.Status == EnrollmentStatuses.Dropped ? "status-inactive" : "status-active")">@EnrollmentStatuses.GetLabel(item.Status)</span></td>
+                        <td class="muted-cell">@(item.Notes ?? "—")</td>
+                        @if (canGrade)
+                        {
+                            <td class="actions"><a class="action-link" asp-controller="Enrollments" asp-action="Edit" asp-route-id="@item.Id">Chấm điểm</a></td>
+                        }
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

@@ -1,0 +1,107 @@
+@model PagedResult<Student>
+@{
+    ViewData["Title"] = "Sinh viên";
+    var canManage = User.HasPermission(Permissions.StudentsManage);
+}
+<div class="page-heading">
+    <div><div class="eyebrow">HỒ SƠ ĐÀO TẠO / 01</div><h1>Quản lý <em>sinh viên.</em></h1><p class="page-subtitle">Lưu trữ, tra cứu và cập nhật thông tin sinh viên.</p></div>
+    <span class="count-chip">@Model.TotalCount sinh viên</span>
+</div>
+
+@if (canManage)
+{
+    <section class="content-section form-section">
+        <div class="section-heading">
+            <div>
+                <div class="eyebrow">CẤP TÀI KHOẢN SINH VIÊN TỰ ĐỘNG</div>
+                <h2>Thêm sinh viên nhanh (chỉ cần Gmail &amp; Số điện thoại)</h2>
+                <p class="page-subtitle">Tự động sinh Mã sinh viên, Mật khẩu đăng nhập và kích hoạt tài khoản Student ngay lập tức.</p>
+            </div>
+        </div>
+        @if (TempData["ProvisionedPassword"] is string genPass)
+        {
+            var genCode = TempData["ProvisionedStudentCode"] as string;
+            var genEmail = TempData["ProvisionedEmail"] as string;
+            var genPhone = TempData["ProvisionedPhone"] as string;
+            var genName = TempData["ProvisionedName"] as string;
+            <div class="notice" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+                <div>
+                    <strong>Tài khoản Sinh viên vừa cấp:</strong>
+                    Mã SV: <strong>@genCode</strong> · Tên: <strong>@genName</strong> · Gmail: <strong>@genEmail</strong> · SĐT: <strong>@genPhone</strong> · Mật khẩu: <code style="font-size:14px; font-weight:700;">@genPass</code>
+                </div>
+                <button type="button" class="action-link" onclick="navigator.clipboard?.writeText('Tai khoan EduCore\nMa SV: @genCode\nGmail: @genEmail\nMat khau: @genPass'); this.textContent='Đã sao chép!';">Sao chép gửi SV</button>
+            </div>
+        }
+        <form asp-action="ProvisionStudent" method="post" class="form-grid compact-form">
+            <div class="field"><label for="QuickEmail">Gmail sinh viên *</label><input id="QuickEmail" name="Email" type="email" required maxlength="160" placeholder="sinhvien@gmail.com" /></div>
+            <div class="field"><label for="QuickPhone">Số điện thoại *</label><input id="QuickPhone" name="PhoneNumber" required maxlength="30" placeholder="09xx xxx xxx" /></div>
+            <div class="field"><label for="QuickName">Họ và tên (tùy chọn)</label><input id="QuickName" name="FullName" maxlength="120" placeholder="Tự động từ Gmail nếu bỏ trống" /></div>
+            <div class="form-action"><button class="button button-dark" type="submit">Cấp tài khoản tự động <span>↗</span></button></div>
+        </form>
+    </section>
+
+    <section class="content-section form-section">
+        <div class="section-heading"><div><div class="eyebrow">HỒ SƠ CHI TIẾT</div><h2>Thêm hồ sơ sinh viên thủ công</h2></div></div>
+        <form asp-action="Create" method="post" class="form-grid compact-form">
+            <div asp-validation-summary="All" class="validation-summary form-span"></div>
+            <div class="field"><label for="StudentCode">Mã sinh viên</label><input id="StudentCode" name="StudentCode" value="@ViewData.ModelState["StudentCode"]?.AttemptedValue" required maxlength="20" placeholder="VD: SV004" /></div>
+            <div class="field"><label for="FullName">Họ và tên</label><input id="FullName" name="FullName" value="@ViewData.ModelState["FullName"]?.AttemptedValue" required maxlength="120" placeholder="Nguyễn Văn A" /></div>
+            <div class="field"><label for="Email">Email</label><input id="Email" name="Email" type="email" value="@ViewData.ModelState["Email"]?.AttemptedValue" required maxlength="160" placeholder="ten@school.edu.vn" /></div>
+            <div class="field"><label for="PhoneNumber">Số điện thoại</label><input id="PhoneNumber" name="PhoneNumber" value="@ViewData.ModelState["PhoneNumber"]?.AttemptedValue" maxlength="30" placeholder="09xx xxx xxx" /></div>
+            <div class="field"><label for="EnrolledOn">Ngày nhập học</label><input id="EnrolledOn" name="EnrolledOn" type="date" value="@(ViewData.ModelState["EnrolledOn"]?.AttemptedValue ?? DateTime.Today.ToString("yyyy-MM-dd"))" /></div>
+            <div class="form-action"><button class="button button-dark" type="submit">Lưu sinh viên <span>↗</span></button></div>
+        </form>
+    </section>
+}
+
+<section class="content-section list-section">
+    <div class="section-heading"><div><div class="eyebrow">DANH SÁCH HỒ SƠ</div><h2>Tất cả sinh viên</h2></div></div>
+    <form method="get" class="filter-bar">
+        <input class="search-input" type="search" name="search" value="@Model.Search" placeholder="Tìm theo mã SV, họ tên, email, SĐT..." />
+        <button class="button button-dark" type="submit">Tìm kiếm</button>
+        @if (!string.IsNullOrWhiteSpace(Model.Search))
+        {
+            <a class="button button-light" asp-action="Index">Xóa lọc</a>
+        }
+    </form>
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state">Không tìm thấy sinh viên phù hợp.</div>
+    }
+    else
+    {
+        <div class="table-wrap"><table><thead><tr><th>MÃ SỐ</th><th>HỌ VÀ TÊN</th><th>EMAIL</th><th>ĐIỆN THOẠI</th><th>NGÀY NHẬP HỌC</th><th></th></tr></thead>
+        <tbody>@foreach (var student in Model.Items)
+        {
+            <tr>
+                <td><span class="code-tag">@student.StudentCode</span></td>
+                <td><a class="text-link" asp-action="Details" asp-route-id="@student.Id"><strong>@student.FullName</strong></a></td>
+                <td class="muted-cell">@student.Email</td>
+                <td class="muted-cell">@(student.PhoneNumber ?? "—")</td>
+                <td class="muted-cell">@student.EnrolledOn.ToString("dd/MM/yyyy")</td>
+                <td class="actions">
+                    <a class="action-link" asp-action="Details" asp-route-id="@student.Id">Chi tiết</a>
+                    @if (canManage)
+                    {
+                        <a class="action-link" asp-action="Edit" asp-route-id="@student.Id">Sửa</a>
+                        <form asp-action="Delete" asp-route-id="@student.Id" method="post" onsubmit="return confirm('Xóa sinh viên này?');"><button class="action-link danger-link" type="submit">Xóa</button></form>
+                    }
+                </td>
+            </tr>
+        }</tbody></table></div>
+        @if (Model.TotalPages > 1)
+        {
+            <div class="pagination-bar">
+                <span class="muted-cell">Trang @Model.Page / @Model.TotalPages (@Model.TotalCount sinh viên)</span>
+                <div class="pagination-links">
+                    <a class="page-btn @(!Model.HasPrevious ? "disabled" : "")" asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">←</a>
+                    @for (var p = 1; p <= Model.TotalPages; p++)
+                    {
+                        <a class="page-btn @(p == Model.Page ? "active" : "")" asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@p">@p</a>
+                    }
+                    <a class="page-btn @(!Model.HasNext ? "disabled" : "")" asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">→</a>
+                </div>
+            </div>
+        }
+    }
+</section>

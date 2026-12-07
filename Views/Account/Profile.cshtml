@@ -1,0 +1,67 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "Hồ sơ cá nhân";
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">TÀI KHOẢN CÁ NHÂN</div>
+        <h1>Hồ sơ <em>@Model.FullName.</em></h1>
+        <p class="page-subtitle">@Model.Email · Vai trò: @Model.Role · Tham gia @Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</p>
+    </div>
+</div>
+
+<div class="split-grid">
+    <section class="content-section edit-section">
+        <div class="section-heading"><div><div class="eyebrow">THÔNG TIN HIỂN THỊ</div><h2>Cập nhật hồ sơ</h2></div></div>
+        <form asp-action="UpdateProfile" method="post" class="form-grid">
+            <div class="field form-span">
+                <label for="FullName">Họ và tên</label>
+                <input id="FullName" name="FullName" value="@Model.FullName" required maxlength="120" />
+            </div>
+            <div class="field form-span">
+                <label>Email đăng nhập</label>
+                <input value="@Model.Email" disabled />
+            </div>
+            <div class="field form-span">
+                <label>Quyền hạn được cấp</label>
+                <div class="perm-tags">
+                    @if (Model.Permissions.Count == 0)
+                    {
+                        <span class="muted-cell">Quyền xem học phần &amp; kết quả cá nhân</span>
+                    }
+                    else
+                    {
+                        @foreach (var perm in Model.Permissions)
+                        {
+                            <span class="perm-tag">@perm</span>
+                        }
+                    }
+                </div>
+            </div>
+            <div class="form-action form-span">
+                <button class="button button-dark" type="submit">Lưu hồ sơ <span>↗</span></button>
+            </div>
+        </form>
+    </section>
+
+    <section class="content-section edit-section">
+        <div class="section-heading"><div><div class="eyebrow">BẢO MẬT TÀI KHOẢN</div><h2>Đổi mật khẩu</h2></div></div>
+        <form asp-action="ChangePassword" method="post" class="form-grid">
+            <div class="field form-span">
+                <label for="CurrentPassword">Mật khẩu hiện tại</label>
+                <input id="CurrentPassword" name="CurrentPassword" type="password" required autocomplete="current-password" />
+            </div>
+            <div class="field form-span">
+                <label for="NewPassword">Mật khẩu mới (tối thiểu 6 ký tự)</label>
+                <input id="NewPassword" name="NewPassword" type="password" required minlength="6" autocomplete="new-password" />
+            </div>
+            <div class="field form-span">
+                <label for="ConfirmPassword">Xác nhận mật khẩu mới</label>
+                <input id="ConfirmPassword" name="ConfirmPassword" type="password" required minlength="6" autocomplete="new-password" />
+            </div>
+            <div class="form-action form-span">
+                <button class="button button-dark" type="submit">Cập nhật mật khẩu <span>↗</span></button>
+            </div>
+        </form>
+    </section>
+</div>

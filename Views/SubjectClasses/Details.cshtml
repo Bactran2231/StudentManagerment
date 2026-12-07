@@ -1,0 +1,288 @@
+@model SubjectClass
+@{
+    ViewData["Title"] = $"Lớp {Model.ClassCode}";
+    var activeTab = ViewBag.ActiveTab as string ?? "feed";
+    var canManage = ViewBag.CanManageClass is true;
+    var components = Model.ScoreComponents.OrderBy(c => c.Id).ToList();
+    var totalWeight = components.Sum(c => c.WeightPercent);
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">CLASSROOM · @Model.Semester?.Name (@Model.Semester?.AcademicYear)</div>
+        <h1>@Model.ClassCode — <em>@Model.Course?.Name</em></h1>
+        <p class="page-subtitle">GV: @(Model.Instructor?.FullName ?? "Chưa phân công") · @Model.ScheduleText · Sĩ số: @Model.Enrollments.Count/@Model.MaxCapacity</p>
+    </div>
+    <div class="actions">
+        @if (canManage)
+        {
+            <a class="button button-dark" asp-controller="Attendance" asp-action="Index" asp-route-classId="@Model.Id">Điểm danh lớp này ↗</a>
+        }
+        <a class="button button-light" asp-action="Index" asp-route-semesterId="@Model.SemesterId">← Danh sách lớp</a>
+    </div>
+</div>
+
+<div class="tab-bar">
+    <a class="tab-btn @(activeTab == "feed" ? "active" : "")" asp-action="Details" asp-route-id="@Model.Id" asp-route-tab="feed">Bảng tin &amp; Bình luận (@Model.Posts.Count)</a>
+    <a class="tab-btn @(activeTab == "schedule" ? "active" : "")" asp-action="Details" asp-route-id="@Model.Id" asp-route-tab="schedule">Báo nghỉ / Học bù (@Model.AbsentCalendars.Count)</a>
+    <a class="tab-btn @(activeTab == "docs" ? "active" : "")" asp-action="Details" asp-route-id="@Model.Id" asp-route-tab="docs">Tài liệu lớp học (@Model.Documents.Count)</a>
+    <a class="tab-btn @(activeTab == "grades" ? "active" : "")" asp-action="Details" asp-route-id="@Model.Id" asp-route-tab="grades">Sinh viên &amp; Điểm thành phần (@Model.Enrollments.Count)</a>
+</div>
+
+@if (activeTab == "feed")
+{
+    @if (canManage)
+    {
+        <section class="content-section form-section">
+            <div class="section-heading"><div><div class="eyebrow">ĐĂNG BÀI MỚI</div><h2>Thông báo đến lớp @Model.ClassCode</h2></div></div>
+            <form asp-action="AddPost" asp-route-id="@Model.Id" method="post" class="form-grid">
+                <div class="field form-span">
+                    <textarea name="content" rows="3" required maxlength="2000" placeholder="Nhập thông báo, nhắc deadline bài tập, hướng dẫn học tập..."></textarea>
+                </div>
+                <div class="form-action form-span"><button class="button button-dark" type="submit">Đăng bảng tin &amp; Gửi thông báo <span>↗</span></button></div>
+            </form>
+        </section>
+    }
+
+    <section class="content-section list-section">
+        @if (Model.Posts.Count == 0)
+        {
+            <div class="empty-state">Chưa có bài đăng nào trong lớp học phần này.</div>
+        }
+        else
+        {
+            @foreach (var post in Model.Posts)
+            {
+                <article class="post-card">
+                    <div class="post-head">
+                        <div>
+                            <strong>@post.Author?.FullName</strong>
+                            <small class="muted-cell"> · @post.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+                        </div>
+                        @if (canManage)
+                        {
+                            <form asp-action="DeletePost" asp-route-id="@Model.Id" asp-route-postId="@post.Id" method="post" onsubmit="return confirm('Xóa bài đăng này?');">
+                                <button class="action-link danger-link" type="submit">Xóa</button>
+                            </form>
+                        }
+                    </div>
+                    <p class="post-body">@post.Content</p>
+                    <div class="comments-box">
+                        @foreach (var cm in post.Comments)
+                        {
+                            <div class="comment-item">
+                                <strong>@cm.Author?.FullName:</strong> @cm.Content
+                                <small class="muted-cell">(@cm.CreatedAt.ToLocalTime().ToString("dd/MM HH:mm"))</small>
+                            </div>
+                        }
+                        <form asp-action="AddComment" asp-route-id="@Model.Id" asp-route-postId="@post.Id" method="post" class="comment-form">
+                            <input name="content" required maxlength="1000" placeholder="Viết bình luận trao đổi..." />
+                            <button class="button button-light" type="submit">Gửi</button>
+                        </form>
+                    </div>
+                </article>
+            }
+        }
+    </section>
+}
+else if (activeTab == "schedule")
+{
+    @if (canManage)
+    {
+        <section class="content-section form-section">
+            <div class="section-heading"><div><div class="eyebrow">CẬP NHẬT LỊCH HỌC</div><h2>Báo nghỉ hoặc xếp lịch học bù</h2></div></div>
+            <form asp-action="AddAbsentOrMakeup" asp-route-id="@Model.Id" method="post" class="form-grid compact-form">
+                <div class="field"><label for="abDate">Ngày</label><input id="abDate" name="date" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" required /></div>
+                <div class="field"><label for="abType">Loại</label><select id="abType" name="type"><option value="Absent">Báo nghỉ học</option><option value="Makeup">Lịch học bù</option></select></div>
+                <div class="field"><label for="abReason">Lý do / Phòng bù</label><input id="abReason" name="reason" maxlength="300" placeholder="VD: Giảng viên đi công tác / Bù phòng C201" /></div>
+                <div class="form-action"><button class="button button-dark" type="submit">Lưu &amp; Thông báo <span>↗</span></button></div>
+            </form>
+        </section>
+    }
+    <section class="content-section list-section">
+        @if (Model.AbsentCalendars.Count == 0)
+        {
+            <div class="empty-state">Chưa có lịch báo nghỉ hay học bù nào.</div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>NGÀY</th><th>LOẠI</th><th>LÝ DO / GHI CHÚ</th>@if (canManage){<th></th>}</tr></thead>
+                    <tbody>
+                    @foreach (var item in Model.AbsentCalendars)
+                    {
+                        <tr>
+                            <td><strong>@item.Date.ToString("dd/MM/yyyy")</strong></td>
+                            <td><span class="status-pill @(item.Type == "Makeup" ? "status-active" : "status-inactive")">@(item.Type == "Makeup" ? "Học bù" : "Nghỉ học")</span></td>
+                            <td>@(item.Reason ?? "—")</td>
+                            @if (canManage)
+                            {
+                                <td class="actions">
+                                    <form asp-action="DeleteAbsentOrMakeup" asp-route-id="@Model.Id" asp-route-itemId="@item.Id" method="post"><button class="action-link danger-link" type="submit">Xóa</button></form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
+else if (activeTab == "docs")
+{
+    @if (canManage)
+    {
+        <section class="content-section form-section">
+            <div class="section-heading"><div><div class="eyebrow">TẢI LÊN TÀI LIỆU</div><h2>Thêm tài liệu vào lớp học phần</h2></div></div>
+            <form asp-action="UploadDocument" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="form-grid compact-form">
+                <div class="field"><label for="folderName">Thư mục</label><input id="folderName" name="folderName" value="Bài giảng" maxlength="100" required /></div>
+                <div class="field"><label for="docTitle">Tiêu đề tài liệu</label><input id="docTitle" name="title" maxlength="200" placeholder="VD: Slide Chương 1" /></div>
+                <div class="field"><label for="docFile">Chọn tệp (tối đa 25MB)</label><input id="docFile" name="file" type="file" required /></div>
+                <div class="form-action"><button class="button button-dark" type="submit">Tải lên <span>↗</span></button></div>
+            </form>
+        </section>
+    }
+    <section class="content-section list-section">
+        @if (Model.Documents.Count == 0)
+        {
+            <div class="empty-state">Chưa có tài liệu nào được tải lên.</div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>THƯ MỤC</th><th>TÀI LIỆU</th><th>TỆP</th><th>KÍCH THƯỚC</th><th>NGÀY TẢI</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var doc in Model.Documents)
+                    {
+                        <tr>
+                            <td><span class="code-tag">@doc.FolderName</span></td>
+                            <td><strong>@doc.Title</strong></td>
+                            <td class="muted-cell">@doc.FileName</td>
+                            <td class="muted-cell">@Math.Max(1, doc.FileSizeBytes / 1024) KB</td>
+                            <td class="muted-cell">@doc.UploadedAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                            <td class="actions">
+                                <a class="action-link" href="@doc.StoredPath" download="@doc.FileName">Tải xuống ↓</a>
+                                @if (canManage)
+                                {
+                                    <form asp-action="DeleteDocument" asp-route-id="@Model.Id" asp-route-docId="@doc.Id" method="post" onsubmit="return confirm('Xóa tài liệu này?');"><button class="action-link danger-link" type="submit">Xóa</button></form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
+else if (activeTab == "grades")
+{
+    @if (canManage)
+    {
+        <section class="content-section form-section">
+            <div class="section-heading">
+                <div><div class="eyebrow">CẤU HÌNH ĐIỂM THÀNH PHẦN (TỔNG: @totalWeight%)</div><h2>Cột điểm của lớp @Model.ClassCode</h2></div>
+            </div>
+            <div class="perm-tags" style="margin-bottom: 14px;">
+                @foreach (var comp in components)
+                {
+                    <span class="perm-tag" style="display:inline-flex; align-items:center; gap:6px; padding: 4px 10px;">
+                        @comp.Name (@comp.WeightPercent%)
+                        <form asp-action="DeleteScoreComponent" asp-route-id="@Model.Id" asp-route-componentId="@comp.Id" method="post" style="display:inline;">
+                            <button type="submit" style="border:none; background:none; cursor:pointer; color:#a12626; font-weight:700;" title="Xóa cột điểm">×</button>
+                        </form>
+                    </span>
+                }
+            </div>
+            @if (totalWeight < 100)
+            {
+                <form asp-action="AddScoreComponent" asp-route-id="@Model.Id" method="post" class="form-grid compact-form">
+                    <div class="field"><label for="compName">Tên cột điểm</label><input id="compName" name="name" required maxlength="80" placeholder="VD: Đồ án nhóm" /></div>
+                    <div class="field"><label for="compWeight">Trọng số % (còn @(100 - totalWeight)%)</label><input id="compWeight" name="weightPercent" type="number" min="1" max="@(100 - totalWeight)" value="@Math.Min(20, 100 - totalWeight)" required /></div>
+                    <div class="form-action"><button class="button button-dark" type="submit">Thêm cột điểm <span>↗</span></button></div>
+                </form>
+            }
+        </section>
+    }
+
+    <section class="content-section list-section">
+        <div class="section-heading"><div><div class="eyebrow">BẢNG ĐIỂM LỚP HỌC</div><h2>Nhập điểm thành phần (tự động tính điểm tổng kết)</h2></div></div>
+        @if (Model.Enrollments.Count == 0)
+        {
+            <div class="empty-state">Chưa có sinh viên nào trong lớp học phần này.</div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>MÃ SV</th>
+                            <th>HỌ TÊN</th>
+                            @foreach (var comp in components)
+                            {
+                                <th>@comp.Name (@comp.WeightPercent%)</th>
+                            }
+                            <th>TỔNG KẾT</th>
+                            @if (canManage){<th></th>}
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var e in Model.Enrollments.OrderBy(x => x.Student?.StudentCode))
+                    {
+                        <tr>
+                            <td><span class="code-tag">@e.Student?.StudentCode</span></td>
+                            <td><strong>@e.Student?.FullName</strong></td>
+                            @if (canManage)
+                            {
+                                var formId = $"gradeForm_{e.Id}";
+                                <form id="@formId" asp-action="SaveStudentGrades" asp-route-id="@Model.Id" asp-route-enrollmentId="@e.Id" method="post"></form>
+                                @foreach (var comp in components)
+                                {
+                                    var val = e.ComponentScores.FirstOrDefault(s => s.ScoreComponentId == comp.Id)?.Score;
+                                    <td>
+                                        <input form="@formId" name="comp_@comp.Id" type="number" step="0.01" min="0" max="10"
+                                               value="@(val?.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                                               style="width: 72px; padding: 4px 6px;" />
+                                    </td>
+                                }
+                                <td>
+                                    @if (e.Score.HasValue)
+                                    {
+                                        <span class="score-badge @(e.Score < 5 ? "score-low" : "")">@e.Score.Value.ToString("0.00")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="muted-cell">—</span>
+                                    }
+                                </td>
+                                <td class="actions"><button form="@formId" class="action-link" type="submit">Lưu điểm</button></td>
+                            }
+                            else
+                            {
+                                @foreach (var comp in components)
+                                {
+                                    var val = e.ComponentScores.FirstOrDefault(s => s.ScoreComponentId == comp.Id)?.Score;
+                                    <td>@(val.HasValue ? val.Value.ToString("0.00") : "—")</td>
+                                }
+                                <td>
+                                    @if (e.Score.HasValue)
+                                    {
+                                        <span class="score-badge @(e.Score < 5 ? "score-low" : "")">@e.Score.Value.ToString("0.00")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="muted-cell">—</span>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
